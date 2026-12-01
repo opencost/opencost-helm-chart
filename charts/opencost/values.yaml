@@ -933,16 +933,16 @@ extraVolumes: []
 
 # -- Array of extra K8s manifests rendered through `tpl` and owned by the release.
 extraObjects: []
-  # - apiVersion: external-secrets.io/v1beta1
-  #   kind: ExternalSecret
-  #   metadata:
-  #     name: '{{ include "opencost.fullname" . }}-cloud-integration'
+   - apiVersion: external-secrets.io/v1beta1
+     kind: ExternalSecret
+     metadata:
+       name: '{{ include "opencost.fullname" . }}-cloud-integration'
 
 # External labels allow users to apply custom labels to node assets and
 # allocations.
 #
 # The OpenCost deployment can read external labels from an existing ConfigMap.
-#01.12.2026
+
  Supported ConfigMap formats:
 
 # 1. Traditional ConfigMap
