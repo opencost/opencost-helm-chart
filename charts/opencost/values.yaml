@@ -880,21 +880,22 @@ opencost:
 
   # -- extra sidecars to add to the pod.  Useful for things like oauth-proxy for the UI
   extraContainers: []
-     - name: oauth-proxy
-       image: quay.io/oauth2-proxy/oauth2-proxy:v7.5.1
-       args:
-         - --upstream=http://127.0.0.1:9090
-         - --http-address=0.0.0.0:8081
-        - --metrics-address=0.0.0.0:8082
-         - ...
-      ports:
-         - name: oauth-proxy
-           containerPort: 8081
-           protocol: TCP
-         - name: oauth-metrics
-          containerPort: 8082
-           protocol: TCP
-       resources: {}
+  # Example:
+  # extraContainers:
+  #   - name: oauth-proxy
+  #     image: quay.io/oauth2-proxy/oauth2-proxy:v7.5.1
+  #     args:
+  #       - --upstream=http://127.0.0.1:9090
+  #       - --http-address=0.0.0.0:8081
+  #       - --metrics-address=0.0.0.0:8082
+  #     ports:
+  #       - name: oauth-proxy
+  #         containerPort: 8081
+  #         protocol: TCP
+  #       - name: oauth-metrics
+  #         containerPort: 8082
+  #         protocol: TCP
+  #     resources: {}
     
   updateCaTrust:
     enabled: false
@@ -932,38 +933,38 @@ opencost:
 extraVolumes: []
 
 # -- Array of extra K8s manifests rendered through `tpl` and owned by the release.
-extraObjects: []
-   - apiVersion: external-secrets.io/v1beta1
-     kind: ExternalSecret
-     metadata:
-       name: '{{ include "opencost.fullname" . }}-cloud-integration'
+extraObjects:
+  - apiVersion: external-secrets.io/v1beta1
+    kind: ExternalSecret
+    metadata:
+      name: '{{ include "opencost.fullname" . }}-cloud-integration'
 
 # External labels allow users to apply custom labels to node assets and
 # allocations.
 #
 # The OpenCost deployment can read external labels from an existing ConfigMap.
 
- Supported ConfigMap formats:
+# Supported ConfigMap formats:
 
 # 1. Traditional ConfigMap
 
-    data:
-      cluster: prod
-      env: dev
-      region: nam
+#     data:
+#       cluster: prod
+#       env: dev
+#       region: nam
 
 #    In this case, labels are read directly from ConfigMap.data. The
 #    key and route fields are optional and may be omitted.
 
 # 2. Block-scalar ConfigMap
 
-    data:
-      config.yaml: |
-       metadata:
-         externalLabels:
-            cluster: prod
-           env: dev
-           region: nam
+#     data:
+#       config.yaml: |
+#         metadata:
+#           externalLabels:
+#             cluster: prod
+#             env: dev
+#             region: nam
 
 #    In this case, specify the key that contains the YAML document and
 #    a dot-separated route to the labels map within it.
@@ -979,20 +980,21 @@ extraObjects: []
 #                   When omitted or empty, labels are read directly from
 #                   ConfigMap.data (traditional ConfigMap).
 
- Traditional ConfigMap example:
+# Traditional ConfigMap example:
 
- external:
-  nodeLabels:
-    configMapName: external-label-configmap
-     namespace: opencost
- Block-scalar ConfigMap example:
+# external:
+#   nodeLabels:
+#     configMapName: external-label-configmap
+#     namespace: opencost
+#
+# Block-scalar ConfigMap example:
 
- external:
-   nodeLabels:
-     configMapName: external-label-configmap
-     namespace: ""
-     key: config.yaml
-     route: metadata.externalLabels
+# external:
+#   nodeLabels:
+#     configMapName: external-label-configmap
+#     namespace: ""
+#     key: config.yaml
+#     route: metadata.externalLabels
 external:
   nodeLabels:
     configMapName: ""
