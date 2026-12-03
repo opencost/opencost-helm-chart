@@ -402,7 +402,7 @@ opencost:
       retention1h: 49
       # -- The number of 1d intervals the Collector DataSource should maintain
       retention1d: 15
-      # -- The number of workers that read and decode the collector's saved data at startup. Each worker can hold one decoded snapshot in memory, so lower it if the pod runs out of memory at startup. 0 uses the container CPU limit, capped at 16. Requires OpenCost newer than v1.121.5
+      # -- The number of workers that read and decode the collector's saved data at startup. Each worker can hold one decoded snapshot in memory, so lower it if the pod runs out of memory at startup. 0 leaves COLLECTOR_RESTORE_WORKERS unset, so OpenCost uses its own default, which follows the container CPU limit. Set it on pods without a CPU limit. Requires OpenCost newer than v1.121.5
       restoreWorkers: 0
 
     # Persistent volume claim for storing the data. eg: csv file
