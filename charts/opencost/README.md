@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.35](https://img.shields.io/badge/Version-2.5.35-informational?style=flat-square)
+![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -104,6 +104,7 @@ opencost:
 | opencost.exporter.cloudProviderApiKey | string | `""` | The GCP Pricing API requires a key. This is supplied just for evaluation. |
 | opencost.exporter.collectorDataSource.enabled | bool | `false` |  |
 | opencost.exporter.collectorDataSource.networkPort | int | `3001` | The port at which network pods are open to egress |
+| opencost.exporter.collectorDataSource.restoreWorkers | int | `0` | The number of workers that read and decode the collector's saved data at startup. Each worker can hold one decoded snapshot in memory, so lower it if the pod runs out of memory at startup. 0 leaves COLLECTOR_RESTORE_WORKERS unset, so OpenCost uses its own default: the container CPU limit, capped at 16. Set it to go above 16 or to use fewer workers. Requires OpenCost newer than v1.121.5 |
 | opencost.exporter.collectorDataSource.retention10m | int | `36` | The number of 10m intervals the Collector DataSource should maintain |
 | opencost.exporter.collectorDataSource.retention1d | int | `15` | The number of 1d intervals the Collector DataSource should maintain |
 | opencost.exporter.collectorDataSource.retention1h | int | `49` | The number of 1h intervals the Collector DataSource should maintain |

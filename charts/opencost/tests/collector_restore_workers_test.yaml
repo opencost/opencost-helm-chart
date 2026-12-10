@@ -1,0 +1,56 @@
+suite: test collector restore workers
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: opencost
+  namespace: default
+tests:
+  - it: should not set COLLECTOR_RESTORE_WORKERS by default
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          collectorDataSource:
+            enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: COLLECTOR_RESTORE_WORKERS
+          any: true
+
+  - it: should set COLLECTOR_RESTORE_WORKERS when restoreWorkers is set
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          collectorDataSource:
+            enabled: true
+            restoreWorkers: 2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: COLLECTOR_RESTORE_WORKERS
+            value: "2"
+
+  - it: should not set COLLECTOR_RESTORE_WORKERS when the collector is disabled
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          collectorDataSource:
+            enabled: false
+            restoreWorkers: 2
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: COLLECTOR_RESTORE_WORKERS
+          any: true
