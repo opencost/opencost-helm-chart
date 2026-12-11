@@ -185,6 +185,10 @@ spec:
             - name: COLLECTOR_RESOLUTION_1D_RETENTION
               value: {{ .retention1d | quote }}
             {{- end }}
+            {{- if .restoreWorkers }}
+            - name: COLLECTOR_RESTORE_WORKERS
+              value: {{ .restoreWorkers | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if .Values.opencost.metrics.config.enabled }}
