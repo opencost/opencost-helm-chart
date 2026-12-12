@@ -27,3 +27,16 @@ tests:
       - equal:
           path: spec.type
           value: LoadBalancer
+  - it: should render loadBalancerSourceRanges with several CIDRs
+    set:
+      service:
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          - 10.0.0.0/8
+          - 192.168.0.0/16
+    asserts:
+      - equal:
+          path: spec.loadBalancerSourceRanges
+          value:
+            - 10.0.0.0/8
+            - 192.168.0.0/16
