@@ -1,0 +1,4 @@
+# Exporter only, without the UI container.
+opencost:
+  ui:
+    enabled: false

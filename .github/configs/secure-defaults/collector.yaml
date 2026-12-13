@@ -1,0 +1,9 @@
+# Collector data source with a persistent volume for its files.
+opencost:
+  exporter:
+    collectorDataSource:
+      enabled: true
+    persistence:
+      enabled: true
+      accessMode: ReadWriteOnce
+      size: 1Gi

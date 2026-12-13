@@ -1,0 +1,8 @@
+# Amazon Managed Service for Prometheus, which adds the sigv4proxy container.
+opencost:
+  prometheus:
+    internal:
+      enabled: false
+    amp:
+      enabled: true
+      workspaceId: ws-example

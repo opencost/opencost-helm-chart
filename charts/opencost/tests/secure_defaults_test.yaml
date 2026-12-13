@@ -1,0 +1,208 @@
+suite: test secure defaults
+templates:
+  - templates/deployment.yaml
+  - templates/serviceaccount.yaml
+  - templates/clusterrole.yaml
+  - templates/role.yaml
+  - templates/service.yaml
+  - templates/networkpolicy.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: opencost
+  namespace: opencost
+tests:
+  - it: should run the pod as non-root with the RuntimeDefault seccomp profile
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - notExists:
+          path: spec.template.spec.hostNetwork
+      - notExists:
+          path: spec.template.spec.hostPID
+      - notExists:
+          path: spec.template.spec.hostIPC
+
+  - it: should restrict every container and init container
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[*].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[*].securityContext.capabilities.drop
+          value:
+            - ALL
+      - equal:
+          path: spec.template.spec.containers[*].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.initContainers[*].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.initContainers[*].securityContext.capabilities.drop
+          value:
+            - ALL
+      - equal:
+          path: spec.template.spec.initContainers[*].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: should restrict the optional containers too
+    template: templates/deployment.yaml
+    set:
+      plugins:
+        enabled: true
+        configs:
+          datadog: '{}'
+      opencost:
+        updateCaTrust:
+          enabled: true
+          caCertsSecret: ca-certs
+        prometheus:
+          internal:
+            enabled: false
+          amp:
+            enabled: true
+            workspaceId: ws-example
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 3
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 3
+      - equal:
+          path: spec.template.spec.containers[*].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[*].securityContext.capabilities.drop
+          value:
+            - ALL
+      - equal:
+          path: spec.template.spec.initContainers[*].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.initContainers[*].securityContext.capabilities.drop
+          value:
+            - ALL
+      - notEqual:
+          path: spec.template.spec.initContainers[*].securityContext.runAsNonRoot
+          value: false
+      - notEqual:
+          path: spec.template.spec.containers[*].securityContext.runAsNonRoot
+          value: false
+
+  - it: should not mount the service account token into every container
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: serviceaccount-token
+            mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+            readOnly: true
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: opencost-ui
+      - notContains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: serviceaccount-token
+          any: true
+
+  - it: should not automount the token for other pods using the service account
+    template: templates/serviceaccount.yaml
+    asserts:
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: should only grant read access in the ClusterRole
+    template: templates/clusterrole.yaml
+    asserts:
+      - notContains:
+          path: rules[*].verbs
+          content: create
+      - notContains:
+          path: rules[*].verbs
+          content: update
+      - notContains:
+          path: rules[*].verbs
+          content: patch
+      - notContains:
+          path: rules[*].verbs
+          content: delete
+      - notContains:
+          path: rules[*].verbs
+          content: deletecollection
+      - notContains:
+          path: rules[*].verbs
+          content: "*"
+      - notContains:
+          path: rules[*].resources
+          content: "*"
+      - notContains:
+          path: rules[*].resources
+          content: secrets
+      - notContains:
+          path: rules[*].resources
+          content: configmaps
+      - notContains:
+          path: rules[*].resources
+          content: nodes/proxy
+
+  - it: should limit ConfigMap read access to a namespaced Role
+    template: templates/role.yaml
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: opencost
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources:
+                - configmaps
+              verbs:
+                - get
+                - list
+                - watch
+
+  - it: should expose the Service inside the cluster only
+    template: templates/service.yaml
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  - it: should isolate the pod with a NetworkPolicy
+    template: templates/networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: opencost
+            app.kubernetes.io/instance: opencost
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress

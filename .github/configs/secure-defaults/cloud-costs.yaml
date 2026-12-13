@@ -1,0 +1,10 @@
+# Cloud costs with a cloud integration file, custom pricing and a metrics config.
+opencost:
+  cloudIntegrationJSON: '{"aws":[]}'
+  cloudCost:
+    enabled: true
+  customPricing:
+    enabled: true
+  metrics:
+    config:
+      enabled: true
