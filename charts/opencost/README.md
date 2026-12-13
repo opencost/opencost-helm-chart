@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -19,9 +19,49 @@ OpenCost and OpenCost UI
 
 ## Installing the Chart
 
+The chart is published as an OCI artifact to `ghcr.io/opencost/charts/opencost`.
 To install the chart with the release name `opencost`:
 
 ```console
+$ helm install opencost oci://ghcr.io/opencost/charts/opencost --version 2.5.37
+```
+
+### Verifying the chart
+
+Each chart version in `ghcr.io/opencost/charts` is signed with [cosign](https://docs.sigstore.dev/cosign/) keyless signing by the `publish.yml` workflow of this repository.
+Verify the signature before you install the chart:
+
+```console
+$ cosign verify \
+    --certificate-identity "https://github.com/opencost/opencost-helm-chart/.github/workflows/publish.yml@refs/heads/main" \
+    --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+    ghcr.io/opencost/charts/opencost:2.5.37
+```
+
+Newer chart versions also have a [SLSA](https://slsa.dev/) build provenance attestation and a [CycloneDX](https://cyclonedx.org/) SBOM attestation.
+The SBOM lists the container images that the chart deploys with its default values.
+Verify them with the [GitHub CLI](https://cli.github.com/):
+
+```console
+$ gh attestation verify oci://ghcr.io/opencost/charts/opencost:2.5.37 \
+    --repo opencost/opencost-helm-chart \
+    --signer-workflow opencost/opencost-helm-chart/.github/workflows/publish.yml
+$ gh attestation verify oci://ghcr.io/opencost/charts/opencost:2.5.37 \
+    --repo opencost/opencost-helm-chart \
+    --signer-workflow opencost/opencost-helm-chart/.github/workflows/publish.yml \
+    --predicate-type https://cyclonedx.org/bom
+```
+
+The SBOM is also attached to the chart's [GitHub release](https://github.com/opencost/opencost-helm-chart/releases) as `opencost-<version>.cdx.json`.
+
+<!-- TODO(maintainer): once chart packages are signed with a PGP key and have a .prov file, document where the public key is published and how to verify a package with `helm verify` or `helm install --verify --keyring <keyring>`. -->
+
+### Installing from the Helm repository
+
+The chart is also published to a classic Helm repository:
+
+```console
+$ helm repo add opencost https://opencost.github.io/opencost-helm-chart
 $ helm install opencost opencost/opencost
 ```
 
