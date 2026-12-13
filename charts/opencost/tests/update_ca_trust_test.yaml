@@ -7,6 +7,7 @@ templates:
   - templates/secret-cloud-integration.yaml
   - templates/secret.yaml
   - templates/secret-admin-token.yaml
+  - templates/extra-objects.yaml
 release:
   name: opencost
   namespace: default
@@ -94,3 +95,48 @@ tests:
             name: ssl-path
             mountPath: /etc/ssl/certs
             readOnly: false
+
+  # The ci/*-values.yaml files are the value sets that chart-testing installs in CI.
+  - it: should keep the init container off in the default chart-testing install
+    template: templates/deployment.yaml
+    values:
+      - ../ci/default-values.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers[?(@.name == "update-ca-trust")]
+
+  - it: should run the init container from its default image in the update-ca-trust chart-testing install
+    template: templates/deployment.yaml
+    values:
+      - ../ci/update-ca-trust-values.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: update-ca-trust
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: ^docker\.io/library/alpine:[^@]+@sha256:[0-9a-f]{64}$
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: ca-certs-secret
+            secret:
+              defaultMode: 420
+              secretName: ca-certs-secret
+
+  - it: should create the CA Secret that the update-ca-trust chart-testing install mounts
+    template: templates/extra-objects.yaml
+    values:
+      - ../ci/update-ca-trust-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Secret
+      - equal:
+          path: metadata.name
+          value: ca-certs-secret
+      - matchRegex:
+          path: data["chart-testing-ca.crt"]
+          decodeBase64: true
+          pattern: ^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n?$
