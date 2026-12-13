@@ -126,6 +126,46 @@ tests:
           count: 1
         template: templates/rolebinding.yaml
 
+  - it: should add the chart annotations to the Role and RoleBinding
+    set:
+      annotations:
+        example.com/owner: platform
+      external:
+        nodeLabels:
+          configMapName: external-labels
+          namespace: infra
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: platform
+        template: templates/role.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: platform
+        template: templates/role.yaml
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: platform
+        template: templates/rolebinding.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: platform
+        template: templates/rolebinding.yaml
+        documentIndex: 1
+
+  - it: should not add annotations to the Role by default
+    template: templates/role.yaml
+    asserts:
+      - notExists:
+          path: metadata.annotations
+
   - it: should not render the Role when RBAC is disabled
     set:
       rbac:
