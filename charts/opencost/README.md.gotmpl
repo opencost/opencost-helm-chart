@@ -19,6 +19,48 @@ To install the chart with the release name `opencost`:
 $ helm install opencost opencost/{{ template "chart.name" . }}
 ```
 
+## Pod Security
+
+The default values meet the Pod Security Standards [`restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted) profile:
+
+- `podSecurityContext` sets `runAsNonRoot: true` and `seccompProfile.type: RuntimeDefault` for the whole pod.
+- The exporter, UI and sigv4proxy containers and the chart's init containers set `allowPrivilegeEscalation: false`, drop all capabilities and use a read-only root filesystem.
+- With a read-only root filesystem, the chart mounts emptyDir volumes where the containers write: `/tmp` and `/var/configs` for the exporter, and `/tmp`, `/var/cache/nginx`, `/var/run` and `/var/www` for the UI. The `populate-var-www` init container copies the UI files into `/var/www`, because the UI entrypoint rewrites them at start.
+
+Containers added with `opencost.extraContainers` run in the same pod, so their images must run as a non-root user, or they must set `runAsUser`.
+
+To relax these settings, override them in your values. For example, to use writable root filesystems:
+
+```yaml
+opencost:
+  exporter:
+    securityContext:
+      readOnlyRootFilesystem: false
+  ui:
+    securityContext:
+      readOnlyRootFilesystem: false
+```
+
+The chart then no longer mounts the emptyDir volumes above, except `/var/www` on OpenShift. A read-only root filesystem is not part of the `restricted` profile, so the pod still meets it. To run a container as root, set `runAsNonRoot: false` in that container's `securityContext`. The pod then meets only the `baseline` profile, so label its namespace with `pod-security.kubernetes.io/enforce: baseline` if Pod Security admission enforces `restricted` there.
+
+On OpenShift, leave `runAsUser` unset so that the SecurityContextConstraints can assign a user ID. Two containers set it by default:
+
+- `opencost.sigV4Proxy.securityContext.runAsUser` is `65534`, because the sigv4proxy image runs as root;
+- `plugins.install.securityContext.runAsUser` is `1000`.
+
+Helm merges your values into the chart's defaults, so leaving `runAsUser` out of your values keeps the default. Set it to `null` to remove it:
+
+```yaml
+plugins:
+  install:
+    securityContext:
+      runAsUser: null
+opencost:
+  sigV4Proxy:
+    securityContext:
+      runAsUser: null
+```
+
 {{ template "chart.requirementsSection" . }}
 
 {{ template "chart.valuesSection" . }}

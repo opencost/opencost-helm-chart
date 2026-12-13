@@ -283,6 +283,49 @@ apiVersion: networking.k8s.io/v1beta1
 {{include "opencost.fullname" .}}-scc
 {{- end -}}
 
+{{/*
+Renders "true" when the exporter container has a read-only root filesystem.
+The chart then mounts emptyDir volumes for the paths the exporter writes to.
+*/}}
+{{- define "opencost.exporter.readOnlyRootFilesystem" -}}
+{{- if dig "readOnlyRootFilesystem" false (.Values.opencost.exporter.securityContext | default dict) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders "true" when the UI container has a read-only root filesystem.
+The chart then mounts emptyDir volumes for the paths nginx writes to.
+*/}}
+{{- define "opencost.ui.readOnlyRootFilesystem" -}}
+{{- if dig "readOnlyRootFilesystem" false (.Values.opencost.ui.securityContext | default dict) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders "true" when the chart mounts an emptyDir at /var/configs in the exporter:
+for the cloud integration file, or because the root filesystem is read-only.
+Skipped when the persistent volume is mounted at /var/configs itself.
+*/}}
+{{- define "opencost.exporter.varConfigsEmptyDir" -}}
+{{- $pvAtVarConfigs := and .Values.opencost.exporter.persistence.enabled (eq (trimSuffix "/" (.Values.opencost.exporter.persistence.mountPath | default "")) "/var/configs") -}}
+{{- if and (or (include "opencost.cloudIntegration.secretName" .) (include "opencost.exporter.readOnlyRootFilesystem" .)) (not $pvAtVarConfigs) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders "true" when the UI serves its files from an emptyDir at /var/www, which an
+init container fills from the image. The UI entrypoint rewrites files under /var/www
+at start, so this is needed with a read-only root filesystem and on OpenShift.
+*/}}
+{{- define "opencost.ui.varWwwEmptyDir" -}}
+{{- if and .Values.opencost.ui.enabled (or (include "opencost.ui.readOnlyRootFilesystem" .) .Values.opencost.platforms.openshift.enabled) -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- /*
   Compute a checksum based on the rendered content of specific ConfigMaps and Secrets.
 */ -}}

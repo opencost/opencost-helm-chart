@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -23,6 +23,48 @@ To install the chart with the release name `opencost`:
 
 ```console
 $ helm install opencost opencost/opencost
+```
+
+## Pod Security
+
+The default values meet the Pod Security Standards [`restricted`](https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted) profile:
+
+- `podSecurityContext` sets `runAsNonRoot: true` and `seccompProfile.type: RuntimeDefault` for the whole pod.
+- The exporter, UI and sigv4proxy containers and the chart's init containers set `allowPrivilegeEscalation: false`, drop all capabilities and use a read-only root filesystem.
+- With a read-only root filesystem, the chart mounts emptyDir volumes where the containers write: `/tmp` and `/var/configs` for the exporter, and `/tmp`, `/var/cache/nginx`, `/var/run` and `/var/www` for the UI. The `populate-var-www` init container copies the UI files into `/var/www`, because the UI entrypoint rewrites them at start.
+
+Containers added with `opencost.extraContainers` run in the same pod, so their images must run as a non-root user, or they must set `runAsUser`.
+
+To relax these settings, override them in your values. For example, to use writable root filesystems:
+
+```yaml
+opencost:
+  exporter:
+    securityContext:
+      readOnlyRootFilesystem: false
+  ui:
+    securityContext:
+      readOnlyRootFilesystem: false
+```
+
+The chart then no longer mounts the emptyDir volumes above, except `/var/www` on OpenShift. A read-only root filesystem is not part of the `restricted` profile, so the pod still meets it. To run a container as root, set `runAsNonRoot: false` in that container's `securityContext`. The pod then meets only the `baseline` profile, so label its namespace with `pod-security.kubernetes.io/enforce: baseline` if Pod Security admission enforces `restricted` there.
+
+On OpenShift, leave `runAsUser` unset so that the SecurityContextConstraints can assign a user ID. Two containers set it by default:
+
+- `opencost.sigV4Proxy.securityContext.runAsUser` is `65534`, because the sigv4proxy image runs as root;
+- `plugins.install.securityContext.runAsUser` is `1000`.
+
+Helm merges your values into the chart's defaults, so leaving `runAsUser` out of your values keeps the default. Set it to `null` to remove it:
+
+```yaml
+plugins:
+  install:
+    securityContext:
+      runAsUser: null
+opencost:
+  sigV4Proxy:
+    securityContext:
+      runAsUser: null
 ```
 
 ## Values
@@ -129,7 +171,7 @@ $ helm install opencost opencost/opencost
 | opencost.exporter.replicas | int | `1` | Number of OpenCost replicas to run |
 | opencost.exporter.resources.limits | object | `{"memory":"1Gi"}` | CPU/Memory resource limits |
 | opencost.exporter.resources.requests | object | `{"cpu":"10m","memory":"55Mi"}` | CPU/Memory resource requests |
-| opencost.exporter.securityContext | object | `{}` | The security options the container should be run with |
+| opencost.exporter.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | The security options the container should be run with. With `readOnlyRootFilesystem`, the chart mounts emptyDir volumes at `/tmp` and `/var/configs`. |
 | opencost.exporter.startupProbe.enabled | bool | `true` | Whether probe is enabled |
 | opencost.exporter.startupProbe.failureThreshold | int | `30` | Number of failures for probe to be considered failed |
 | opencost.exporter.startupProbe.initialDelaySeconds | int | `10` | Number of seconds before probe is initiated |
@@ -218,7 +260,7 @@ $ helm install opencost opencost/opencost
 | opencost.sigV4Proxy.port | int | `8005` |  |
 | opencost.sigV4Proxy.region | string | `"us-west-2"` |  |
 | opencost.sigV4Proxy.resources | object | `{}` |  |
-| opencost.sigV4Proxy.securityContext | object | `{}` |  |
+| opencost.sigV4Proxy.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsUser":65534}` | The security options the sigv4proxy container runs with. The image runs as root by default, so the chart sets a non-root user. |
 | opencost.tolerations | list | `[]` | Toleration labels for pod assignment |
 | opencost.topologySpreadConstraints | list | `[]` | Assign custom TopologySpreadConstraints rules |
 | opencost.ui.enabled | bool | `true` | Enable OpenCost UI |
@@ -264,7 +306,7 @@ $ helm install opencost opencost/opencost
 | opencost.ui.route.path | string | `nil` |  |
 | opencost.ui.route.targetPort | string | `"http-ui"` | Redirect ingress to an extraPort defined on the service such as oauth-proxy |
 | opencost.ui.route.tls | object | `{}` | Route TLS configuration as a map (e.g. with `termination` and `insecureEdgeTerminationPolicy` fields) |
-| opencost.ui.securityContext | object | `{}` | The security options the container should be run with |
+| opencost.ui.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | The security options the container should be run with. With `readOnlyRootFilesystem`, the chart mounts emptyDir volumes at `/tmp`, `/var/cache/nginx`, `/var/run` and `/var/www`, and an init container copies the UI files into `/var/www`, because the UI entrypoint rewrites them at start. |
 | opencost.ui.uiPath | string | `"/"` |  |
 | opencost.ui.uiPort | int | `9090` |  |
 | opencost.ui.useDefaultFqdn | bool | `false` |  |
@@ -273,10 +315,8 @@ $ helm install opencost opencost/opencost
 | opencost.updateCaTrust.enabled | bool | `false` |  |
 | opencost.updateCaTrust.resources | object | `{}` |  |
 | opencost.updateCaTrust.securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| opencost.updateCaTrust.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | opencost.updateCaTrust.securityContext.readOnlyRootFilesystem | bool | `true` |  |
-| opencost.updateCaTrust.securityContext.runAsGroup | int | `0` |  |
-| opencost.updateCaTrust.securityContext.runAsNonRoot | bool | `false` |  |
-| opencost.updateCaTrust.securityContext.runAsUser | int | `0` |  |
 | opencost.updateCaTrust.securityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
 | pdb.enabled | bool | `false` |  |
 | pdb.maxUnavailable | string | `nil` | Maximum number of pods that can be unavailable after the eviction |
@@ -297,7 +337,7 @@ $ helm install opencost opencost/opencost
 | podAnnotations | object | `{}` | Annotations to add to the OpenCost Pod |
 | podAutomountServiceAccountToken | bool | `true` | Enable automounting of service account token at the pod level |
 | podLabels | object | `{}` | Labels to add to the OpenCost Pod |
-| podSecurityContext | object | `{}` | Holds pod-level security attributes and common container settings |
+| podSecurityContext | object | `{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}}` | Holds pod-level security attributes and common container settings. Together with the container `securityContext` defaults, these meet the Pod Security Standards `restricted` profile. See "Pod Security" in the README for how to relax them. |
 | priorityClassName | string | `nil` | Pod priority |
 | rbac.enabled | bool | `true` |  |
 | secretAnnotations | object | `{}` | Annotations to add to the Secret |

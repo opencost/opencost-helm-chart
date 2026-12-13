@@ -4,6 +4,10 @@
 {{ include "opencost.cloudIntegration.secretConfigCheck" . }}
 {{ include "opencost.plugins.configCheck" . }}
 {{- $cloudIntegrationSecretName := include "opencost.cloudIntegration.secretName" . -}}
+{{- $exporterReadOnlyRoot := include "opencost.exporter.readOnlyRootFilesystem" . -}}
+{{- $uiReadOnlyRoot := include "opencost.ui.readOnlyRootFilesystem" . -}}
+{{- $varConfigsEmptyDir := include "opencost.exporter.varConfigsEmptyDir" . -}}
+{{- $uiVarWwwEmptyDir := include "opencost.ui.varWwwEmptyDir" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -93,6 +97,22 @@ spec:
               mountPath: "/etc/ssl/certs"
               readOnly: false
           {{- end}}
+        {{- if $uiVarWwwEmptyDir }}
+        # The UI entrypoint rewrites files under /var/www at start, so serve them from a writable emptyDir filled from the image.
+        - name: populate-var-www
+          image: {{ include "opencostUi.fullImageName" . }}
+          imagePullPolicy: {{ .Values.opencost.ui.image.pullPolicy }}
+          command: ["cp", "-r", "/var/www/.", "/mnt/var-www/"]
+          {{- with .Values.opencost.ui.securityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.opencost.ui.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: empty-var-www
+              mountPath: /mnt/var-www
+        {{- end }}
       containers:
         - name: {{ include "opencost.fullname" . }}
           image: {{ include "opencost.fullImageName" . }}
@@ -385,8 +405,16 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.opencost.exporter.extraVolumeMounts .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.updateCaTrust.enabled}}
+          {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.opencost.exporter.extraVolumeMounts .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.updateCaTrust.enabled $exporterReadOnlyRoot }}
           volumeMounts:
+            {{- if $exporterReadOnlyRoot }}
+            - name: exporter-tmp
+              mountPath: /tmp
+            {{- end }}
+            {{- if $varConfigsEmptyDir }}
+            - name: var-configs
+              mountPath: /var/configs
+            {{- end }}
             {{- if .Values.plugins.enabled }}
             - mountPath: /opt/opencost/plugin
               name: plugins-dir
@@ -409,8 +437,6 @@ spec:
               name: custom-configs
             {{- end }}
             {{- if $cloudIntegrationSecretName }}
-            - name: var-configs
-              mountPath: /var/configs
             - name: cloud-integration
               mountPath: /var/configs/cloud-integration.json
               subPath: cloud-integration.json
@@ -481,9 +507,17 @@ spec:
               mountPath: /etc/nginx/conf.d/default.nginx.conf
               subPath: default.nginx.conf
               readOnly: true
-            {{- if .Values.opencost.platforms.openshift.enabled }}
+            {{- if $uiVarWwwEmptyDir }}
             - name: empty-var-www
               mountPath: /var/www
+            {{- end }}
+            {{- if $uiReadOnlyRoot }}
+            - name: ui-tmp
+              mountPath: /tmp
+            - name: ui-nginx-cache
+              mountPath: /var/cache/nginx
+            - name: ui-run
+              mountPath: /var/run
             {{- end }}
         {{- end }}
         {{- with .Values.opencost.extraContainers }}
@@ -522,8 +556,16 @@ spec:
           {{- toYaml . | nindent 12 }}
           {{- end }}
         {{- end }}
-      {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.extraVolumes .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.ui.enabled .Values.opencost.updateCaTrust.enabled }}
+      {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.extraVolumes .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.ui.enabled .Values.opencost.updateCaTrust.enabled $exporterReadOnlyRoot }}
       volumes:
+        {{- if $exporterReadOnlyRoot }}
+        - name: exporter-tmp
+          emptyDir: {}
+        {{- end }}
+        {{- if $varConfigsEmptyDir }}
+        - name: var-configs
+          emptyDir: {}
+        {{- end }}
         {{- if .Values.plugins.enabled  }}
         {{- if .Values.plugins.install.enabled}}
         - name: install-script
@@ -546,8 +588,6 @@ spec:
             claimName: {{ include "opencost.fullname" . }}-pvc
         {{- end }}
         {{- if $cloudIntegrationSecretName }}
-        - name: var-configs
-          emptyDir: {}
         - name: cloud-integration
           secret:
             secretName: {{ $cloudIntegrationSecretName }}
@@ -562,8 +602,16 @@ spec:
             items:
               - key: nginx.conf
                 path: default.nginx.conf
-        {{- if .Values.opencost.platforms.openshift.enabled }}
+        {{- if $uiVarWwwEmptyDir }}
         - name: empty-var-www
+          emptyDir: {}
+        {{- end }}
+        {{- if $uiReadOnlyRoot }}
+        - name: ui-tmp
+          emptyDir: {}
+        - name: ui-nginx-cache
+          emptyDir: {}
+        - name: ui-run
           emptyDir: {}
         {{- end }}
         {{- end }}
