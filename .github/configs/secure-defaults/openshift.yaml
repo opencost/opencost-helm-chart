@@ -1,0 +1,5 @@
+# OpenShift platform settings.
+opencost:
+  platforms:
+    openshift:
+      enabled: true

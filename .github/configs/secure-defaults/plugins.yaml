@@ -1,0 +1,6 @@
+# Plugins, which add the plugin installer init container.
+plugins:
+  enabled: true
+  configs:
+    datadog: |
+      {"datadog_site": "example.com"}

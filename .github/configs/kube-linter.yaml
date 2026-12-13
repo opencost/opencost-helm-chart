@@ -1,0 +1,22 @@
+# kube-linter configuration for the secure defaults check
+# (.github/scripts/check-secure-defaults.sh).
+# It runs the default kube-linter checks, plus the checks below for RBAC,
+# NetworkPolicy and host access. Checks for image tags and resource requests
+# are left out: the chart leaves those to the user's values.
+checks:
+  include:
+    - access-to-create-pods
+    - access-to-secrets
+    - cluster-admin-role-binding
+    - dangling-networkpolicy
+    - default-service-account
+    - exposed-services
+    - non-isolated-pod
+    - privileged-ports
+    - unsafe-proc-mount
+    - wildcard-in-rules
+    - writable-host-mount
+  exclude:
+    - latest-tag
+    - unset-cpu-requirements
+    - unset-memory-requirements
