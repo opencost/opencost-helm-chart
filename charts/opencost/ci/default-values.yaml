@@ -1,0 +1,3 @@
+# chart-testing installs the chart once for each ci/*-values.yaml file, and
+# installs it with the default values only when there are no such files. This
+# file sets no values, so CI still installs the chart with its defaults.
