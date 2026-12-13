@@ -7,7 +7,8 @@ on:
 env:
   HELM_DOCS_VERSION: '1.13.1'
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   publish:
@@ -17,6 +18,11 @@ jobs:
       id-token: write # for helm/chart-releaser-action to push chart release and create a release
     runs-on: ubuntu-latest
     steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4
         with:
