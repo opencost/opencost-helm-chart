@@ -1,5 +1,6 @@
 {{- include  "isPrometheusConfigValid" . }}
 {{- include  "kubeRBACProxyBearerTokenCheck" . }}
+{{- include "opencost.exporter.tls.check" . }}
 {{ include "opencost.caCertsSecretConfig.check" . }}
 {{ include "opencost.cloudIntegration.secretConfigCheck" . }}
 {{ include "opencost.plugins.configCheck" . }}
@@ -119,6 +120,9 @@ spec:
             httpGet:
               path: {{ .Values.opencost.exporter.startupProbe.path }}
               port: {{ .Values.opencost.exporter.apiPort }}
+              {{- if .Values.opencost.exporter.tls.enabled }}
+              scheme: HTTPS
+              {{- end }}
             initialDelaySeconds: {{ .Values.opencost.exporter.startupProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.opencost.exporter.startupProbe.periodSeconds }}
             failureThreshold: {{ .Values.opencost.exporter.startupProbe.failureThreshold }}
@@ -129,6 +133,9 @@ spec:
             httpGet:
               path: {{ .Values.opencost.exporter.livenessProbe.path }}
               port: {{ .Values.opencost.exporter.apiPort }}
+              {{- if .Values.opencost.exporter.tls.enabled }}
+              scheme: HTTPS
+              {{- end }}
             initialDelaySeconds: {{ .Values.opencost.exporter.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.opencost.exporter.livenessProbe.periodSeconds }}
             failureThreshold: {{ .Values.opencost.exporter.livenessProbe.failureThreshold }}
@@ -139,6 +146,9 @@ spec:
             httpGet:
               path: {{ .Values.opencost.exporter.readinessProbe.path }}
               port: {{ .Values.opencost.exporter.apiPort }}
+              {{- if .Values.opencost.exporter.tls.enabled }}
+              scheme: HTTPS
+              {{- end }}
             initialDelaySeconds: {{ .Values.opencost.exporter.readinessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.opencost.exporter.readinessProbe.periodSeconds }}
             failureThreshold: {{ .Values.opencost.exporter.readinessProbe.failureThreshold }}
@@ -198,6 +208,12 @@ spec:
             {{- if .Values.opencost.exporter.apiPort }}
             - name: API_PORT
               value: {{ .Values.opencost.exporter.apiPort | quote }}
+            {{- end }}
+            {{- if .Values.opencost.exporter.tls.enabled }}
+            - name: TLS_CERT_FILE
+              value: /etc/opencost/tls/tls.crt
+            - name: TLS_KEY_FILE
+              value: /etc/opencost/tls/tls.key
             {{- end }}
             {{- if .Values.opencost.carbonCost.enabled }}
             - name: CARBON_ESTIMATES_ENABLED
@@ -385,7 +401,7 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.opencost.exporter.extraVolumeMounts .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.updateCaTrust.enabled}}
+          {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.opencost.exporter.extraVolumeMounts .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.updateCaTrust.enabled .Values.opencost.exporter.tls.enabled }}
           volumeMounts:
             {{- if .Values.plugins.enabled }}
             - mountPath: /opt/opencost/plugin
@@ -423,6 +439,11 @@ spec:
             - name: ssl-path
               mountPath: "/etc/ssl/certs"
               readOnly: false
+            {{- end }}
+            {{- if .Values.opencost.exporter.tls.enabled }}
+            - name: exporter-tls
+              mountPath: /etc/opencost/tls
+              readOnly: true
             {{- end }}
             {{- with .Values.opencost.exporter.extraVolumeMounts }}
               {{- toYaml . | nindent 12 }}
@@ -522,7 +543,7 @@ spec:
           {{- toYaml . | nindent 12 }}
           {{- end }}
         {{- end }}
-      {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.extraVolumes .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.ui.enabled .Values.opencost.updateCaTrust.enabled }}
+      {{- if or .Values.plugins.enabled .Values.opencost.exporter.persistence.enabled .Values.extraVolumes .Values.opencost.customPricing.enabled .Values.opencost.metrics.config.enabled $cloudIntegrationSecretName .Values.opencost.ui.enabled .Values.opencost.updateCaTrust.enabled .Values.opencost.exporter.tls.enabled }}
       volumes:
         {{- if .Values.plugins.enabled  }}
         {{- if .Values.plugins.install.enabled}}
@@ -579,6 +600,11 @@ spec:
           {{- end }}
         - name: ssl-path
           emptyDir: {}
+        {{- end }}
+        {{- if .Values.opencost.exporter.tls.enabled }}
+        - name: exporter-tls
+          secret:
+            secretName: {{ .Values.opencost.exporter.tls.secretName }}
         {{- end }}
         {{- with .Values.extraVolumes }}
           {{- toYaml . | nindent 8 }}

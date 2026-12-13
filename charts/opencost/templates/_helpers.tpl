@@ -312,3 +312,12 @@ apiVersion: networking.k8s.io/v1beta1
     {{- end }}
   {{- end }}
 {{- end }}
+
+{{/*
+Exporter TLS check. A TLS Secret is required when TLS is enabled.
+*/}}
+{{- define "opencost.exporter.tls.check" -}}
+  {{- if and .Values.opencost.exporter.tls.enabled (not .Values.opencost.exporter.tls.secretName) -}}
+    {{- fail "opencost.exporter.tls.enabled is true, but opencost.exporter.tls.secretName is not set. Please set it to the name of a kubernetes.io/tls Secret." -}}
+  {{- end -}}
+{{- end -}}

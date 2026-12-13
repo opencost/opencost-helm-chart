@@ -1,0 +1,146 @@
+suite: test exporter TLS
+templates:
+  - templates/deployment.yaml
+  - templates/servicemonitor.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: opencost
+  namespace: opencost
+tests:
+  - it: should not configure TLS by default
+    template: templates/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TLS_CERT_FILE
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls
+          any: true
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.scheme
+
+  - it: should mount the TLS Secret and set the TLS environment variables
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls
+            secret:
+              secretName: opencost-tls
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: exporter-tls
+            mountPath: /etc/opencost/tls
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TLS_CERT_FILE
+            value: /etc/opencost/tls/tls.crt
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TLS_KEY_FILE
+            value: /etc/opencost/tls/tls.key
+
+  - it: should switch the exporter probes to HTTPS
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet.scheme
+          value: HTTPS
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.scheme
+          value: HTTPS
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.scheme
+          value: HTTPS
+      - notExists:
+          path: spec.template.spec.containers[1].readinessProbe.httpGet.scheme
+
+  - it: should fail when TLS is enabled without a Secret
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "opencost.exporter.tls.enabled is true, but opencost.exporter.tls.secretName is not set. Please set it to the name of a kubernetes.io/tls Secret."
+
+  - it: should proxy the UI to the API over HTTP by default
+    template: templates/configmap-frontend.yaml
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_pass http://model/;"
+
+  - it: should proxy the UI to the API over HTTPS when TLS is enabled
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_pass https://model/;"
+
+  - it: should scrape over HTTP by default
+    template: templates/servicemonitor.yaml
+    set:
+      opencost:
+        metrics:
+          serviceMonitor:
+            enabled: true
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scheme
+          value: http
+
+  - it: should scrape over HTTPS when TLS is enabled
+    template: templates/servicemonitor.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+        metrics:
+          serviceMonitor:
+            enabled: true
+            tlsConfig:
+              serverName: opencost.opencost.svc
+    asserts:
+      - equal:
+          path: spec.endpoints[0].scheme
+          value: https
+      - equal:
+          path: spec.endpoints[0].tlsConfig.serverName
+          value: opencost.opencost.svc

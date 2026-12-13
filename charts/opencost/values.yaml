@@ -294,6 +294,37 @@ opencost:
   exporter:
     # API_PORT for the cost-model to listen on
     apiPort: 9003
+    # TLS for the API (`apiPort`) and the MCP server (`opencost.mcp.port`).
+    # When enabled, both listeners serve HTTPS only. Clients of these ports, such as
+    # Ingress controllers and Gateways, must then connect with HTTPS. For the
+    # ServiceMonitor, set `opencost.metrics.serviceMonitor.tlsConfig` so that Prometheus
+    # trusts the certificate, for example with `serverName` and `ca`.
+    # TODO(maintainer): name the first OpenCost release that supports TLS_CERT_FILE and TLS_KEY_FILE.
+    #
+    # Example cert-manager Certificate for the release `opencost` in the namespace `opencost`.
+    # cert-manager renews the certificate in the Secret, and OpenCost reloads it without a restart.
+    # You can also create it with `extraObjects`.
+    #
+    #   apiVersion: cert-manager.io/v1
+    #   kind: Certificate
+    #   metadata:
+    #     name: opencost-tls
+    #     namespace: opencost
+    #   spec:
+    #     secretName: opencost-tls
+    #     dnsNames:
+    #       - opencost
+    #       - opencost.opencost
+    #       - opencost.opencost.svc
+    #       - opencost.opencost.svc.cluster.local
+    #     issuerRef:
+    #       kind: ClusterIssuer
+    #       name: my-cluster-issuer
+    tls:
+      # -- Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an OpenCost version that supports `TLS_CERT_FILE` and `TLS_KEY_FILE`
+      enabled: false
+      # -- Name of a `kubernetes.io/tls` Secret in the release namespace. It is mounted read-only at `/etc/opencost/tls`, and OpenCost reloads the certificate when the Secret changes
+      secretName: ""
     # debugPort: 40000 # for development purposes (debugging with delve) and not for production.
     # -- The GCP Pricing API requires a key. This is supplied just for evaluation.
     cloudProviderApiKey: ""
@@ -603,7 +634,7 @@ opencost:
       extraEndpoints: []
         # - port: oauth-metrics
         #   path: /metrics
-      # -- HTTP scheme used for scraping. Defaults to `http`
+      # -- HTTP scheme used for scraping. Defaults to `http`. Always `https` when `opencost.exporter.tls.enabled` is true
       scheme: http
       # -- TLS configuration for scraping metrics
       tlsConfig: {}
