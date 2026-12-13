@@ -283,6 +283,19 @@ apiVersion: networking.k8s.io/v1beta1
 {{include "opencost.fullname" .}}-scc
 {{- end -}}
 
+{{/*
+Namespaces OpenCost reads ConfigMaps from: the install namespace, where it reads its
+pricing and metrics configuration, and the external node labels namespace, if one is set.
+*/}}
+{{- define "opencost.configMapNamespaces" -}}
+{{- $namespaces := list (include "opencost.namespace" .) -}}
+{{- $nodeLabels := (.Values.external | default dict).nodeLabels | default dict -}}
+{{- if and $nodeLabels.configMapName $nodeLabels.namespace (not (has $nodeLabels.namespace $namespaces)) -}}
+{{- $namespaces = append $namespaces $nodeLabels.namespace -}}
+{{- end -}}
+{{- toYaml $namespaces -}}
+{{- end -}}
+
 {{- /*
   Compute a checksum based on the rendered content of specific ConfigMaps and Secrets.
 */ -}}
