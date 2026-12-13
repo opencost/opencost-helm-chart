@@ -50,9 +50,17 @@ From the root of the repository:
 
 3. Run the unit tests. Add or update a suite in `charts/opencost/tests/` for new values and template behavior.
 
+   Some suites in `charts/opencost/tests/` fail on `main`, so a plain `helm unittest charts/opencost` fails.
+   CI runs only the suites that the "Run helm unittest" step in `.github/workflows/helm-test.yml` lists with
+   `-f`. Run that list, as it is in the workflow, plus each suite that you add or change:
+
    ```console
-   helm unittest charts/opencost
+   helm unittest charts/opencost -f 'tests/plugins_test.yaml' -f 'tests/readonly_mounts_test.yaml' \
+     -f 'tests/collector_restore_workers_test.yaml' -f 'tests/<your-suite>_test.yaml'
    ```
+
+   [opencost-helm-chart#426](https://github.com/opencost/opencost-helm-chart/pull/426) changes this: it fixes
+   the failing suites and makes CI run every suite with `helm unittest charts/opencost`.
 
 CI also runs [chart-testing](https://github.com/helm/chart-testing) (`ct lint`, then `ct install` into a kind
 cluster) with the configuration in `.github/configs/`. To run the lint step locally:
