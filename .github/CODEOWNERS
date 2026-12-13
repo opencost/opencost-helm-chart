@@ -1,8 +1,5 @@
 # Code owners for this repository. See
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-#
-# TODO(maintainer): replace @opencost/TODO-maintainers with the GitHub team or
-# users who own these paths.
 
-/.github/** @opencost/TODO-maintainers
-/charts/opencost/templates/** @opencost/TODO-maintainers
+/.github/** @opencost/opencost-helm-chart-maintainers
+/charts/opencost/templates/** @opencost/opencost-helm-chart-maintainers
