@@ -299,7 +299,12 @@ opencost:
     # Ingress controllers and Gateways, must then connect with HTTPS. For the
     # ServiceMonitor, set `opencost.metrics.serviceMonitor.tlsConfig` so that Prometheus
     # trusts the certificate, for example with `serverName` and `ca`.
-    # TODO(maintainer): name the first OpenCost release that supports TLS_CERT_FILE and TLS_KEY_FILE.
+    #
+    # The exporter image must read `TLS_CERT_FILE` and `TLS_KEY_FILE`. OpenCost 1.121.5 and
+    # earlier releases do not. With an image that does not read them, the exporter keeps
+    # serving HTTP, so the HTTPS probes fail, the exporter container is restarted and never
+    # becomes ready, and the UI cannot reach the API. Support in OpenCost is tracked in
+    # opencost/opencost#4331.
     #
     # Example cert-manager Certificate for the release `opencost` in the namespace `opencost`.
     # cert-manager renews the certificate in the Secret, and OpenCost reloads it without a restart.
@@ -321,12 +326,12 @@ opencost:
     #       kind: ClusterIssuer
     #       name: my-cluster-issuer
     tls:
-      # -- Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an OpenCost version that supports `TLS_CERT_FILE` and `TLS_KEY_FILE`
+      # -- Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an exporter image that reads `TLS_CERT_FILE` and `TLS_KEY_FILE`. OpenCost 1.121.5 and earlier do not, and with them the HTTPS probes fail
       enabled: false
       # -- Name of a `kubernetes.io/tls` Secret in the release namespace. It is mounted read-only at `/etc/opencost/tls`, and OpenCost reloads the certificate when the Secret changes
       secretName: ""
       # How the UI nginx connects to the API when `enabled` is true.
-      # nginx always sends `serverName` as SNI.
+      # nginx always sends SNI, with the name described under `serverName`.
       uiProxy:
         # -- Verify the API certificate when the UI proxies to the API over HTTPS. nginx checks it against the CA bundle in `caSecretName` and `caKey`, for the name in `serverName`. When false, the connection is encrypted but the certificate is not checked. nginx reads the CA bundle when the UI container starts
         verify: false

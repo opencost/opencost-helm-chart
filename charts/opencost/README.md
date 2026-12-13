@@ -136,7 +136,7 @@ $ helm install opencost opencost/opencost
 | opencost.exporter.startupProbe.path | string | `"/healthz"` | Probe path |
 | opencost.exporter.startupProbe.periodSeconds | int | `5` | Probe frequency in seconds |
 | opencost.exporter.startupProbe.timeoutSeconds | int | `1` | Number of seconds after which the probe times out |
-| opencost.exporter.tls.enabled | bool | `false` | Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an OpenCost version that supports `TLS_CERT_FILE` and `TLS_KEY_FILE` |
+| opencost.exporter.tls.enabled | bool | `false` | Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an exporter image that reads `TLS_CERT_FILE` and `TLS_KEY_FILE`. OpenCost 1.121.5 and earlier do not, and with them the HTTPS probes fail |
 | opencost.exporter.tls.secretName | string | `""` | Name of a `kubernetes.io/tls` Secret in the release namespace. It is mounted read-only at `/etc/opencost/tls`, and OpenCost reloads the certificate when the Secret changes |
 | opencost.exporter.tls.uiProxy.caKey | string | `"ca.crt"` | Key of the CA bundle in `caSecretName` |
 | opencost.exporter.tls.uiProxy.caSecretName | string | `""` | Secret in the release namespace with the CA bundle for `verify`. Defaults to `secretName`, where cert-manager fills `ca.crt` for issuers such as CA and self-signed. Only the `caKey` key is mounted, read-only, in the UI container |
