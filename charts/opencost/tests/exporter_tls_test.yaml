@@ -98,6 +98,9 @@ tests:
       - matchRegex:
           path: data["nginx.conf"]
           pattern: "proxy_pass http://model/;"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_ssl_"
 
   - it: should proxy the UI to the API over HTTPS when TLS is enabled
     template: templates/configmap-frontend.yaml
@@ -111,6 +114,235 @@ tests:
       - matchRegex:
           path: data["nginx.conf"]
           pattern: "proxy_pass https://model/;"
+
+  - it: should send the Service name as SNI when the UI proxies over HTTPS
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_server_name on;\\n"
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_name opencost\\.opencost;\\n"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_ssl_verify"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_ssl_trusted_certificate"
+
+  - it: should send the full Service name as SNI with useDefaultFqdn
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+        ui:
+          useDefaultFqdn: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_name opencost\\.opencost\\.svc\\.cluster\\.local;\\n"
+
+  - it: should send the modelFqdn host without the port as SNI
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+        ui:
+          modelFqdn: opencost-api.costs.svc:9003
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_name opencost-api\\.costs\\.svc;\\n"
+
+  - it: should use uiProxy.serverName as SNI when it is set
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+            uiProxy:
+              serverName: opencost.opencost.svc
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_name opencost\\.opencost\\.svc;\\n"
+
+  - it: should verify the API certificate when uiProxy.verify is true
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+            uiProxy:
+              verify: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_verify on;\\n"
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_verify_depth 3;\\n"
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_trusted_certificate /etc/opencost/tls-ca/ca\\.crt;\\n"
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_name opencost\\.opencost;\\n"
+
+  - it: should not configure upstream TLS when TLS is off, even with uiProxy.verify
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            uiProxy:
+              verify: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_pass http://model/;"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "proxy_ssl_"
+
+  - it: should mount only the CA from the TLS Secret into the UI container when uiProxy.verify is true
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+            uiProxy:
+              verify: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls-ca
+            secret:
+              secretName: opencost-tls
+              items:
+                - key: ca.crt
+                  path: ca.crt
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: opencost-ui
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: exporter-tls-ca
+            mountPath: /etc/opencost/tls-ca
+            readOnly: true
+      - notContains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: exporter-tls
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: exporter-tls-ca
+          any: true
+
+  - it: should read the CA from uiProxy.caSecretName and uiProxy.caKey when they are set
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+            uiProxy:
+              verify: true
+              caSecretName: opencost-ca
+              caKey: bundle.pem
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls-ca
+            secret:
+              secretName: opencost-ca
+              items:
+                - key: bundle.pem
+                  path: ca.crt
+
+  - it: should not mount the CA without uiProxy.verify
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls-ca
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: exporter-tls-ca
+          any: true
+
+  - it: should not mount the CA when TLS is off
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            uiProxy:
+              verify: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls-ca
+          any: true
+
+  - it: should not mount the CA when the UI is disabled
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+            uiProxy:
+              verify: true
+        ui:
+          enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls-ca
+          any: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tls
+          any: true
 
   - it: should scrape over HTTP by default
     template: templates/servicemonitor.yaml
