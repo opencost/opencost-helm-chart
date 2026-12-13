@@ -321,3 +321,32 @@ Exporter TLS check. A TLS Secret is required when TLS is enabled.
     {{- fail "opencost.exporter.tls.enabled is true, but opencost.exporter.tls.secretName is not set. Please set it to the name of a kubernetes.io/tls Secret." -}}
   {{- end -}}
 {{- end -}}
+
+{{/*
+Name that the UI nginx sends as SNI, and checks the API certificate against,
+when it proxies to the API over HTTPS. It is opencost.exporter.tls.uiProxy.serverName
+when set, otherwise the host of the UI upstream in configmap-frontend.yaml.
+*/}}
+{{- define "opencost.exporter.tls.uiProxyServerName" -}}
+  {{- $tlsProxy := .Values.opencost.exporter.tls.uiProxy | default dict -}}
+  {{- if $tlsProxy.serverName -}}
+    {{- $tlsProxy.serverName -}}
+  {{- else if .Values.opencost.ui.useDefaultFqdn -}}
+    {{- printf "%s.%s.svc.cluster.local" (include "opencost.fullname" .) (include "opencost.namespace" .) -}}
+  {{- else if .Values.opencost.ui.modelFqdn -}}
+    {{- regexReplaceAll ":[0-9]+$" .Values.opencost.ui.modelFqdn "" -}}
+  {{- else -}}
+    {{- printf "%s.%s" (include "opencost.fullname" .) (include "opencost.namespace" .) -}}
+  {{- end -}}
+{{- end -}}
+
+{{/*
+Renders "true" when the UI nginx verifies the API certificate: exporter TLS and
+the UI are enabled, and opencost.exporter.tls.uiProxy.verify is true.
+*/}}
+{{- define "opencost.exporter.tls.uiProxyVerify" -}}
+  {{- $tlsProxy := .Values.opencost.exporter.tls.uiProxy | default dict -}}
+  {{- if and .Values.opencost.exporter.tls.enabled .Values.opencost.ui.enabled $tlsProxy.verify -}}
+    true
+  {{- end -}}
+{{- end -}}
