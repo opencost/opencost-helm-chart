@@ -87,6 +87,8 @@ data:
             {{- if .Values.opencost.exporter.tls.enabled }}
             proxy_ssl_server_name on;
             proxy_ssl_name {{ include "opencost.exporter.tls.uiProxyServerName" . }};
+            proxy_ssl_protocols TLSv1.2 TLSv1.3;
+            proxy_ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
             {{- if include "opencost.exporter.tls.uiProxyVerify" . }}
             proxy_ssl_verify on;
             proxy_ssl_verify_depth 3;

@@ -137,6 +137,22 @@ tests:
           path: data["nginx.conf"]
           pattern: "proxy_ssl_trusted_certificate"
 
+  - it: should allow only TLS 1.2 and 1.3, with forward-secret AEAD ciphers for TLS 1.2, when the UI proxies over HTTPS
+    template: templates/configmap-frontend.yaml
+    set:
+      opencost:
+        exporter:
+          tls:
+            enabled: true
+            secretName: opencost-tls
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_protocols TLSv1\\.2 TLSv1\\.3;\\n"
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: "\\n\\s+proxy_ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;\\n"
+
   - it: should send the full Service name as SNI with useDefaultFqdn
     template: templates/configmap-frontend.yaml
     set:
