@@ -48,8 +48,6 @@ $ gh attestation verify oci://ghcr.io/opencost/charts/{{ template "chart.name" .
 
 The SBOM is also attached to the chart's [GitHub release](https://github.com/opencost/opencost-helm-chart/releases) as `{{ template "chart.name" . }}-<version>.cdx.json`.
 
-<!-- TODO(maintainer): once chart packages are signed with a PGP key and have a .prov file, document where the public key is published and how to verify a package with `helm verify` or `helm install --verify --keyring <keyring>`. -->
-
 ### Installing from the Helm repository
 
 The chart is also published to a classic Helm repository:
