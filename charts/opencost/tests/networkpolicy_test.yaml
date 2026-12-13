@@ -1,0 +1,312 @@
+suite: test NetworkPolicy
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: opencost
+  namespace: opencost
+tests:
+  - it: should be created by default and select the OpenCost pod
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: opencost
+            app.kubernetes.io/instance: opencost
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress
+
+  - it: should select the pod by its selector labels when the name is overridden
+    set:
+      nameOverride: cost
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: cost
+            app.kubernetes.io/instance: opencost
+
+  - it: should not be created when disabled
+    set:
+      networkPolicies:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should let the UI reach the API through the Service
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: opencost
+                    app.kubernetes.io/instance: opencost
+            ports:
+              - port: 9003
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: opencost
+                    app.kubernetes.io/instance: opencost
+            ports:
+              - port: 9003
+                protocol: TCP
+
+  - it: should allow DNS, the Kubernetes API server and cloud pricing APIs
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 53
+                protocol: UDP
+              - port: 53
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 443
+                protocol: TCP
+              - port: 6443
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 443
+                protocol: TCP
+
+  - it: should allow DNS on port 5353 on OpenShift
+    set:
+      opencost:
+        platforms:
+          openshift:
+            enabled: true
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 53
+                protocol: UDP
+              - port: 53
+                protocol: TCP
+              - port: 5353
+                protocol: UDP
+              - port: 5353
+                protocol: TCP
+
+  - it: should narrow egress to the configured peers
+    set:
+      networkPolicies:
+        dns:
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+        kubeAPIServer:
+          to:
+            - ipBlock:
+                cidr: 10.0.0.10/32
+        cloudApis:
+          enabled: false
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 53
+                protocol: UDP
+              - port: 53
+                protocol: TCP
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 443
+                protocol: TCP
+              - port: 6443
+                protocol: TCP
+            to:
+              - ipBlock:
+                  cidr: 10.0.0.10/32
+      - notContains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 443
+                protocol: TCP
+
+  - it: should allow the in-cluster Prometheus to scrape the exporter and the exporter to query it
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: prometheus
+                namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: prometheus-system
+            ports:
+              - port: 9003
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: prometheus
+                namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: prometheus-system
+            ports:
+              - port: 9090
+                protocol: TCP
+
+  - it: should still be created with an external Prometheus
+    set:
+      opencost:
+        prometheus:
+          internal:
+            enabled: false
+          external:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notContains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 9090
+                protocol: TCP
+          any: true
+
+  - it: should allow ingress to the UI, API and MCP ports from the configured peers
+    set:
+      networkPolicies:
+        api:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: api-clients
+        ui:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+        mcp:
+          from:
+            - podSelector:
+                matchLabels:
+                  app: mcp-client
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: api-clients
+            ports:
+              - port: 9003
+                protocol: TCP
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: ingress-nginx
+            ports:
+              - port: 9090
+                protocol: TCP
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app: mcp-client
+            ports:
+              - port: 8081
+                protocol: TCP
+
+  - it: should not open the UI or MCP ports by default
+    asserts:
+      - notContains:
+          path: spec.ingress
+          content:
+            ports:
+              - port: 9090
+                protocol: TCP
+          any: true
+      - notContains:
+          path: spec.ingress
+          content:
+            ports:
+              - port: 8081
+                protocol: TCP
+          any: true
+
+  - it: should let the collector data source scrape network-costs and DCGM exporter pods
+    set:
+      opencost:
+        exporter:
+          collectorDataSource:
+            enabled: true
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: {}
+            ports:
+              - port: 3001
+                protocol: TCP
+              - port: 9400
+                protocol: TCP
+
+  - it: should append extra ingress and egress rules
+    set:
+      networkPolicies:
+        extraIngress:
+          - from:
+              - ipBlock:
+                  cidr: 192.0.2.0/24
+        extraEgress:
+          - ports:
+              - port: 10901
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - ipBlock:
+                  cidr: 192.0.2.0/24
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - port: 10901

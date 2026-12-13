@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -25,6 +25,27 @@ To install the chart with the release name `opencost`:
 $ helm install opencost opencost/opencost
 ```
 
+## Network Policy
+
+The chart creates a NetworkPolicy for the OpenCost pod by default. It allows:
+
+- ingress to the API port from the in-cluster Prometheus (`networkPolicies.prometheus`), and from the pod itself, because the UI proxies API requests through the Service;
+- ingress to the API, UI and MCP ports from the peers in `networkPolicies.api.from`, `networkPolicies.ui.from` and `networkPolicies.mcp.from`, which are empty by default;
+- egress for DNS, to the Kubernetes API server, to cloud pricing and billing APIs on port 443, to the in-cluster Prometheus, and, with the collector data source, to network-costs and DCGM exporter pods.
+
+`kubectl port-forward` does not go through NetworkPolicy, so it works as before. If you reach the UI through an Ingress, a Gateway or a Route, allow traffic from your ingress controller, for example:
+
+```yaml
+networkPolicies:
+  ui:
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: ingress-nginx
+```
+
+An external Prometheus or Thanos on a port other than 443 needs a `networkPolicies.extraEgress` rule. To narrow egress further, set `networkPolicies.dns.to`, `networkPolicies.kubeAPIServer.to` and `networkPolicies.cloudApis.to`. To turn the policy off, set `networkPolicies.enabled: false`.
+
 ## Values
 
 | Key | Type | Default | Description |
@@ -38,12 +59,24 @@ $ helm install opencost opencost/opencost
 | loglevel | string | `"info"` |  |
 | nameOverride | string | `""` | Overwrite the default name of the chart |
 | namespaceOverride | string | `""` | Override the deployment namespace |
-| networkPolicies.enabled | bool | `false` | Specifies whether networkpolicies should be created |
-| networkPolicies.extraEgress | list | `[]` | Extra egress rule |
-| networkPolicies.prometheus | object | `{"labels":{"app.kubernetes.io/name":"prometheus"},"namespace":"prometheus-system","port":9090}` | Internal Prometheus settings related to NetworkPolicies |
+| networkPolicies.api.from | list | `[]` | Peers allowed to reach the API port (`opencost.exporter.apiPort`), besides Prometheus and the OpenCost pod itself. For example, the ingress controller when `opencost.exporter.apiIngress.enabled` is true. |
+| networkPolicies.cloudApis.enabled | bool | `true` | Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs. This also covers plugin downloads and an external Prometheus on these ports. Turn it off for clusters that use custom or CSV pricing only. |
+| networkPolicies.cloudApis.ports | list | `[443]` | Ports of the cloud pricing and billing APIs |
+| networkPolicies.cloudApis.to | list | `[]` | Peers for cloud pricing and billing APIs. Empty allows any destination on these ports. To narrow it, list `ipBlock` entries, or the selectors of an egress proxy. |
+| networkPolicies.dns.enabled | bool | `true` | Allow egress for DNS lookups on port 53, and on port 5353 on OpenShift. Without DNS, the UI cannot start and the exporter cannot resolve any host. |
+| networkPolicies.dns.to | list | `[]` | Peers that DNS lookups may go to. Empty allows any destination, which also covers NodeLocal DNSCache. To narrow it, for example: `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]` |
+| networkPolicies.enabled | bool | `true` | Specifies whether networkpolicies should be created |
+| networkPolicies.extraEgress | list | `[]` | Extra egress rule, for example for an external Prometheus or Thanos on a port other than those above |
+| networkPolicies.extraIngress | list | `[]` | Extra ingress rules |
+| networkPolicies.kubeAPIServer.enabled | bool | `true` | Allow egress to the Kubernetes API server, which the exporter reads cluster state from |
+| networkPolicies.kubeAPIServer.ports | list | `[443,6443]` | Ports of the Kubernetes API server. NetworkPolicy matches the port after Service address translation, so this lists the `kubernetes` Service port and the port the API server commonly listens on. |
+| networkPolicies.kubeAPIServer.to | list | `[]` | Peers for the Kubernetes API server. Empty allows any destination on these ports. To narrow it, list `ipBlock` entries for the control plane addresses. |
+| networkPolicies.mcp.from | list | `[]` | Peers allowed to reach the MCP server port (`opencost.mcp.port`). Empty allows none. |
+| networkPolicies.prometheus | object | `{"labels":{"app.kubernetes.io/name":"prometheus"},"namespace":"prometheus-system","port":9090}` | Internal Prometheus settings related to NetworkPolicies. With `opencost.prometheus.internal.enabled`, these pods may scrape the exporter, and the exporter may query them. |
 | networkPolicies.prometheus.labels | object | `{"app.kubernetes.io/name":"prometheus"}` | Labels applied to the Prometheus server pod(s) |
 | networkPolicies.prometheus.namespace | string | `"prometheus-system"` | Namespace where internal Prometheus is installed |
 | networkPolicies.prometheus.port | int | `9090` | Pod port of in-cluster Prometheus |
+| networkPolicies.ui.from | list | `[]` | Peers allowed to reach the UI port (`opencost.ui.uiPort`). Empty allows none. For example, the ingress controller when `opencost.ui.ingress.enabled` is true: `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]` |
 | opencost.affinity | object | `{}` | Affinity settings for pod assignment |
 | opencost.carbonCost.enabled | bool | `false` | Enable carbon cost exposed in the API |
 | opencost.cloudCost.enabled | bool | `false` | Enable cloud cost ingestion and querying, dependant on valid integration credentials |

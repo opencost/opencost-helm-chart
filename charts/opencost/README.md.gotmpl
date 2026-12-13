@@ -19,6 +19,27 @@ To install the chart with the release name `opencost`:
 $ helm install opencost opencost/{{ template "chart.name" . }}
 ```
 
+## Network Policy
+
+The chart creates a NetworkPolicy for the OpenCost pod by default. It allows:
+
+- ingress to the API port from the in-cluster Prometheus (`networkPolicies.prometheus`), and from the pod itself, because the UI proxies API requests through the Service;
+- ingress to the API, UI and MCP ports from the peers in `networkPolicies.api.from`, `networkPolicies.ui.from` and `networkPolicies.mcp.from`, which are empty by default;
+- egress for DNS, to the Kubernetes API server, to cloud pricing and billing APIs on port 443, to the in-cluster Prometheus, and, with the collector data source, to network-costs and DCGM exporter pods.
+
+`kubectl port-forward` does not go through NetworkPolicy, so it works as before. If you reach the UI through an Ingress, a Gateway or a Route, allow traffic from your ingress controller, for example:
+
+```yaml
+networkPolicies:
+  ui:
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: ingress-nginx
+```
+
+An external Prometheus or Thanos on a port other than 443 needs a `networkPolicies.extraEgress` rule. To narrow egress further, set `networkPolicies.dns.to`, `networkPolicies.kubeAPIServer.to` and `networkPolicies.cloudApis.to`. To turn the policy off, set `networkPolicies.enabled: false`.
+
 {{ template "chart.requirementsSection" . }}
 
 {{ template "chart.valuesSection" . }}

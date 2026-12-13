@@ -79,12 +79,14 @@ serviceAccount:
   # -- Whether pods running as this service account should have an API token automatically mounted
   automountServiceAccountToken: true
 
-# NetworkPolicies for ingress
+# NetworkPolicy for the OpenCost pod. It allows the traffic OpenCost needs and blocks the rest.
+# `kubectl port-forward` does not go through NetworkPolicy, so it works whatever the peers below are.
 networkPolicies:
   # -- Specifies whether networkpolicies should be created
-  enabled: false
+  enabled: true
 
-  # -- Internal Prometheus settings related to NetworkPolicies
+  # -- Internal Prometheus settings related to NetworkPolicies.
+  # With `opencost.prometheus.internal.enabled`, these pods may scrape the exporter, and the exporter may query them.
   prometheus:
     # -- Namespace where internal Prometheus is installed
     namespace: prometheus-system
@@ -94,7 +96,57 @@ networkPolicies:
     labels:
       app.kubernetes.io/name: prometheus
 
-  # -- Extra egress rule
+  dns:
+    # -- Allow egress for DNS lookups on port 53, and on port 5353 on OpenShift.
+    # Without DNS, the UI cannot start and the exporter cannot resolve any host.
+    enabled: true
+    # -- Peers that DNS lookups may go to. Empty allows any destination, which also covers NodeLocal DNSCache.
+    # To narrow it, for example: `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]`
+    to: []
+
+  kubeAPIServer:
+    # -- Allow egress to the Kubernetes API server, which the exporter reads cluster state from
+    enabled: true
+    # -- Ports of the Kubernetes API server. NetworkPolicy matches the port after Service address translation,
+    # so this lists the `kubernetes` Service port and the port the API server commonly listens on.
+    ports:
+      - 443
+      - 6443
+    # -- Peers for the Kubernetes API server. Empty allows any destination on these ports.
+    # To narrow it, list `ipBlock` entries for the control plane addresses.
+    to: []
+
+  cloudApis:
+    # -- Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs.
+    # This also covers plugin downloads and an external Prometheus on these ports.
+    # Turn it off for clusters that use custom or CSV pricing only.
+    enabled: true
+    # -- Ports of the cloud pricing and billing APIs
+    ports:
+      - 443
+    # -- Peers for cloud pricing and billing APIs. Empty allows any destination on these ports.
+    # To narrow it, list `ipBlock` entries, or the selectors of an egress proxy.
+    to: []
+
+  api:
+    # -- Peers allowed to reach the API port (`opencost.exporter.apiPort`), besides Prometheus and the OpenCost pod itself.
+    # For example, the ingress controller when `opencost.exporter.apiIngress.enabled` is true.
+    from: []
+
+  ui:
+    # -- Peers allowed to reach the UI port (`opencost.ui.uiPort`). Empty allows none.
+    # For example, the ingress controller when `opencost.ui.ingress.enabled` is true:
+    # `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]`
+    from: []
+
+  mcp:
+    # -- Peers allowed to reach the MCP server port (`opencost.mcp.port`). Empty allows none.
+    from: []
+
+  # -- Extra ingress rules
+  extraIngress: []
+
+  # -- Extra egress rule, for example for an external Prometheus or Thanos on a port other than those above
   extraEgress: []
 
 # --  Strategy to be used for the Deployment
