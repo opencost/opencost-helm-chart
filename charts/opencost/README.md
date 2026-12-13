@@ -49,7 +49,23 @@ opencost:
 
 The chart then no longer mounts the emptyDir volumes above, except `/var/www` on OpenShift. A read-only root filesystem is not part of the `restricted` profile, so the pod still meets it. To run a container as root, set `runAsNonRoot: false` in that container's `securityContext`. The pod then meets only the `baseline` profile, so label its namespace with `pod-security.kubernetes.io/enforce: baseline` if Pod Security admission enforces `restricted` there.
 
-On OpenShift, leave `runAsUser` unset so that the SecurityContextConstraints can assign a user ID. This includes `opencost.sigV4Proxy.securityContext.runAsUser`, which defaults to `65534` because the sigv4proxy image runs as root.
+On OpenShift, leave `runAsUser` unset so that the SecurityContextConstraints can assign a user ID. Two containers set it by default:
+
+- `opencost.sigV4Proxy.securityContext.runAsUser` is `65534`, because the sigv4proxy image runs as root;
+- `plugins.install.securityContext.runAsUser` is `1000`.
+
+Helm merges your values into the chart's defaults, so leaving `runAsUser` out of your values keeps the default. Set it to `null` to remove it:
+
+```yaml
+plugins:
+  install:
+    securityContext:
+      runAsUser: null
+opencost:
+  sigV4Proxy:
+    securityContext:
+      runAsUser: null
+```
 
 ## Values
 
