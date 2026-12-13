@@ -12,10 +12,23 @@ tests:
           pattern: "add_header Content-Security-Policy \"default-src 'self'; script-src 'self' 'nonce-\\$request_id'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'\" always;"
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: "sub_filter '<script' '<script nonce=\"\\$request_id\"';"
+          pattern: "location / \\{[^}]*sub_filter '<script' '<script nonce=\"\\$request_id\"';\\s*sub_filter_once off;\\s*\\}"
+
+  - it: should add the nonce only in the UI location, not to responses from the API proxy
+    set:
+      opencost:
+        ui:
+          uiPath: /opencost/
+    asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: "sub_filter_once off;"
+          pattern: "location /opencost/ \\{[^}]*try_files \\$uri /opencost/index\\.html;[^}]*sub_filter '<script' '<script nonce=\"\\$request_id\"';\\s*sub_filter_once off;\\s*\\}"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "location /opencost/model/ \\{[^}]*\\n\\s*sub_filter"
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: "server \\{[^}]*\\n\\s*sub_filter"
 
   - it: should send the other security headers
     asserts:
