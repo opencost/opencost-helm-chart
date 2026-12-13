@@ -15,7 +15,7 @@ tests:
     template: templates/deployment.yaml
     asserts:
       - notExists:
-          path: spec.template.spec.initContainers[0]
+          path: spec.template.spec.initContainers[?(@.name == "update-ca-trust")]
 
   - it: should use the update-ca-trust image, not the exporter image
     template: templates/deployment.yaml
