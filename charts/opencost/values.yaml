@@ -432,11 +432,19 @@ opencost:
       # -- Background collection interval
       collectionInterval: "2m"
 
+    # AWS credentials for the AWS pricing and billing APIs.
+    # Prefer workload identity, which needs no keys in the chart:
+    # - IAM Roles for Service Accounts (IRSA): set the `eks.amazonaws.com/role-arn`
+    #   annotation in `serviceAccount.annotations`.
+    # - EKS Pod Identity: create a pod identity association for the chart's ServiceAccount.
+    # Otherwise, store the keys in a Secret and set `existingSecret`.
     aws:
-      # -- AWS secret access key
+      # -- AWS secret access key. Deprecated: use workload identity or `existingSecret` instead
       secret_access_key: ""
-      # -- AWS secret key id
+      # -- AWS secret key id. Deprecated: use workload identity or `existingSecret` instead
       access_key_id: ""
+      # -- Name of an existing Secret with the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Mutually exclusive with `access_key_id` and `secret_access_key`. Workload identity (IRSA or EKS Pod Identity) is preferred
+      existingSecret: ""
     # -- A list of volume mounts to be added to the pod
     extraVolumeMounts: []
     # -- List of additional environment variables to set in the container
