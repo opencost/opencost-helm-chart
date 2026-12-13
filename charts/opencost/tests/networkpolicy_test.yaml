@@ -310,3 +310,62 @@ tests:
           content:
             ports:
               - port: 10901
+---
+suite: test NetworkPolicy notes
+templates:
+  - templates/NOTES.txt
+release:
+  name: opencost
+  namespace: opencost
+tests:
+  - it: should not warn about the Kubernetes API server rule by default
+    asserts:
+      - notMatchRegexRaw:
+          pattern: networkPolicies\.kubeAPIServer\.to is empty
+
+  - it: should warn that the Kubernetes API server rule still allows any destination when cloudApis is off
+    set:
+      networkPolicies:
+        cloudApis:
+          enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: networkPolicies\.cloudApis is turned off or narrowed, but networkPolicies\.kubeAPIServer\.to is empty
+      - matchRegexRaw:
+          pattern: allows egress on ports 443, 6443 to any destination
+      - matchRegexRaw:
+          pattern: kubectl get endpoints kubernetes -n default
+
+  - it: should warn when cloudApis.to is narrowed and kubeAPIServer.to is not
+    set:
+      networkPolicies:
+        cloudApis:
+          to:
+            - ipBlock:
+                cidr: 203.0.113.0/24
+    asserts:
+      - matchRegexRaw:
+          pattern: networkPolicies\.kubeAPIServer\.to is empty
+
+  - it: should not warn when kubeAPIServer.to is narrowed too
+    set:
+      networkPolicies:
+        cloudApis:
+          enabled: false
+        kubeAPIServer:
+          to:
+            - ipBlock:
+                cidr: 192.0.2.10/32
+    asserts:
+      - notMatchRegexRaw:
+          pattern: networkPolicies\.kubeAPIServer\.to is empty
+
+  - it: should not warn when the NetworkPolicy is disabled
+    set:
+      networkPolicies:
+        enabled: false
+        cloudApis:
+          enabled: false
+    asserts:
+      - notMatchRegexRaw:
+          pattern: networkPolicies\.kubeAPIServer\.to is empty

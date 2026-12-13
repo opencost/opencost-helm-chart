@@ -46,6 +46,21 @@ networkPolicies:
 
 An external Prometheus or Thanos on a port other than 443 needs a `networkPolicies.extraEgress` rule. To narrow egress further, set `networkPolicies.dns.to`, `networkPolicies.kubeAPIServer.to` and `networkPolicies.cloudApis.to`. To turn the policy off, set `networkPolicies.enabled: false`.
 
+With custom or CSV pricing only, you can turn off `networkPolicies.cloudApis`. That alone does not limit outbound traffic on port 443: while `networkPolicies.kubeAPIServer.to` is empty, the Kubernetes API server rule allows ports 443 and 6443 to any destination. Narrow both together. Set `kubeAPIServer.to` to the API server addresses that `kubectl get endpoints kubernetes -n default` shows. They differ per cluster, so the chart does not set them:
+
+```yaml
+networkPolicies:
+  cloudApis:
+    enabled: false
+  kubeAPIServer:
+    to:
+      # One entry for each address that `kubectl get endpoints kubernetes -n default` shows.
+      - ipBlock:
+          cidr: 192.0.2.10/32
+```
+
+The same applies when you narrow `networkPolicies.cloudApis.to`. Whether an `ipBlock` applies to traffic sent to a Service address depends on the network plugin (see [Behavior of ipBlock selectors](https://kubernetes.io/docs/concepts/services-networking/network-policies/#behavior-of-ipblock-selectors)), so check that the exporter still reaches the API server after the change.
+
 ## Values
 
 | Key | Type | Default | Description |
@@ -60,7 +75,7 @@ An external Prometheus or Thanos on a port other than 443 needs a `networkPolici
 | nameOverride | string | `""` | Overwrite the default name of the chart |
 | namespaceOverride | string | `""` | Override the deployment namespace |
 | networkPolicies.api.from | list | `[]` | Peers allowed to reach the API port (`opencost.exporter.apiPort`), besides Prometheus and the OpenCost pod itself. For example, the ingress controller when `opencost.exporter.apiIngress.enabled` is true. |
-| networkPolicies.cloudApis.enabled | bool | `true` | Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs. This also covers plugin downloads and an external Prometheus on these ports. Turn it off for clusters that use custom or CSV pricing only. |
+| networkPolicies.cloudApis.enabled | bool | `true` | Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs. This also covers plugin downloads and an external Prometheus on these ports. Turn it off for clusters that use custom or CSV pricing only, and narrow `kubeAPIServer.to` too: while that is empty, the API server rule allows ports 443 and 6443 to any destination. |
 | networkPolicies.cloudApis.ports | list | `[443]` | Ports of the cloud pricing and billing APIs |
 | networkPolicies.cloudApis.to | list | `[]` | Peers for cloud pricing and billing APIs. Empty allows any destination on these ports. To narrow it, list `ipBlock` entries, or the selectors of an egress proxy. |
 | networkPolicies.dns.enabled | bool | `true` | Allow egress for DNS lookups on port 53, and on port 5353 on OpenShift. Without DNS, the UI cannot start and the exporter cannot resolve any host. |
@@ -70,7 +85,7 @@ An external Prometheus or Thanos on a port other than 443 needs a `networkPolici
 | networkPolicies.extraIngress | list | `[]` | Extra ingress rules |
 | networkPolicies.kubeAPIServer.enabled | bool | `true` | Allow egress to the Kubernetes API server, which the exporter reads cluster state from |
 | networkPolicies.kubeAPIServer.ports | list | `[443,6443]` | Ports of the Kubernetes API server. NetworkPolicy matches the port after Service address translation, so this lists the `kubernetes` Service port and the port the API server commonly listens on. |
-| networkPolicies.kubeAPIServer.to | list | `[]` | Peers for the Kubernetes API server. Empty allows any destination on these ports. To narrow it, list `ipBlock` entries for the control plane addresses. |
+| networkPolicies.kubeAPIServer.to | list | `[]` | Peers for the Kubernetes API server. Empty allows any destination on these ports, including 443, so turning off `cloudApis` or narrowing `cloudApis.to` does not limit outbound 443 unless this is narrowed too. To narrow it, list an `ipBlock` for each address that `kubectl get endpoints kubernetes -n default` shows, for example `[{ipBlock: {cidr: 192.0.2.10/32}}]`. The address differs per cluster, so the chart does not set it. |
 | networkPolicies.mcp.from | list | `[]` | Peers allowed to reach the MCP server port (`opencost.mcp.port`). Empty allows none. |
 | networkPolicies.prometheus | object | `{"labels":{"app.kubernetes.io/name":"prometheus"},"namespace":"prometheus-system","port":9090}` | Internal Prometheus settings related to NetworkPolicies. With `opencost.prometheus.internal.enabled`, these pods may scrape the exporter, and the exporter may query them. |
 | networkPolicies.prometheus.labels | object | `{"app.kubernetes.io/name":"prometheus"}` | Labels applied to the Prometheus server pod(s) |

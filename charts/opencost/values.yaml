@@ -112,14 +112,17 @@ networkPolicies:
     ports:
       - 443
       - 6443
-    # -- Peers for the Kubernetes API server. Empty allows any destination on these ports.
-    # To narrow it, list `ipBlock` entries for the control plane addresses.
+    # -- Peers for the Kubernetes API server. Empty allows any destination on these ports, including 443, so
+    # turning off `cloudApis` or narrowing `cloudApis.to` does not limit outbound 443 unless this is narrowed too.
+    # To narrow it, list an `ipBlock` for each address that `kubectl get endpoints kubernetes -n default` shows,
+    # for example `[{ipBlock: {cidr: 192.0.2.10/32}}]`. The address differs per cluster, so the chart does not set it.
     to: []
 
   cloudApis:
     # -- Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs.
     # This also covers plugin downloads and an external Prometheus on these ports.
-    # Turn it off for clusters that use custom or CSV pricing only.
+    # Turn it off for clusters that use custom or CSV pricing only, and narrow `kubeAPIServer.to` too:
+    # while that is empty, the API server rule allows ports 443 and 6443 to any destination.
     enabled: true
     # -- Ports of the cloud pricing and billing APIs
     ports:

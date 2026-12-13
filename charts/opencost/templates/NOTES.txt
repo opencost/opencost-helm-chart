@@ -37,6 +37,13 @@ WARNING: The NetworkPolicy blocks traffic to the API from other pods, including 
 WARNING: The NetworkPolicy blocks traffic to the MCP server from other pods, including your ingress controller or gateway.
    Set networkPolicies.mcp.from to the peers that should reach it.
 {{- end }}
+{{- if and $np.kubeAPIServer.enabled (not $np.kubeAPIServer.to) (or (not $np.cloudApis.enabled) $np.cloudApis.to) }}
+
+WARNING: networkPolicies.cloudApis is turned off or narrowed, but networkPolicies.kubeAPIServer.to is empty,
+   so the NetworkPolicy still allows egress on ports {{ join ", " $np.kubeAPIServer.ports }} to any destination.
+   To limit it, set networkPolicies.kubeAPIServer.to to the addresses that this command shows:
+   kubectl get endpoints kubernetes -n default
+{{- end }}
 {{- end }}
 
 For more information, visit the OpenCost documentation:

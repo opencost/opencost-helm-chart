@@ -40,6 +40,21 @@ networkPolicies:
 
 An external Prometheus or Thanos on a port other than 443 needs a `networkPolicies.extraEgress` rule. To narrow egress further, set `networkPolicies.dns.to`, `networkPolicies.kubeAPIServer.to` and `networkPolicies.cloudApis.to`. To turn the policy off, set `networkPolicies.enabled: false`.
 
+With custom or CSV pricing only, you can turn off `networkPolicies.cloudApis`. That alone does not limit outbound traffic on port 443: while `networkPolicies.kubeAPIServer.to` is empty, the Kubernetes API server rule allows ports 443 and 6443 to any destination. Narrow both together. Set `kubeAPIServer.to` to the API server addresses that `kubectl get endpoints kubernetes -n default` shows. They differ per cluster, so the chart does not set them:
+
+```yaml
+networkPolicies:
+  cloudApis:
+    enabled: false
+  kubeAPIServer:
+    to:
+      # One entry for each address that `kubectl get endpoints kubernetes -n default` shows.
+      - ipBlock:
+          cidr: 192.0.2.10/32
+```
+
+The same applies when you narrow `networkPolicies.cloudApis.to`. Whether an `ipBlock` applies to traffic sent to a Service address depends on the network plugin (see [Behavior of ipBlock selectors](https://kubernetes.io/docs/concepts/services-networking/network-policies/#behavior-of-ipblock-selectors)), so check that the exporter still reaches the API server after the change.
+
 {{ template "chart.requirementsSection" . }}
 
 {{ template "chart.valuesSection" . }}
