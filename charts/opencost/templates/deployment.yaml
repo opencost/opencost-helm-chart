@@ -70,8 +70,8 @@ spec:
         {{- end }}
         {{- if .Values.opencost.updateCaTrust.enabled }}
         - name: update-ca-trust
-          image: {{ include "opencost.fullImageName" . }}
-          imagePullPolicy: {{ .Values.opencost.exporter.image.pullPolicy }}
+          image: {{ include "opencost.updateCaTrust.fullImageName" . }}
+          imagePullPolicy: {{ .Values.opencost.updateCaTrust.image.pullPolicy }}
           {{- with .Values.opencost.updateCaTrust.securityContext }}
           securityContext: {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -79,18 +79,27 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- /* Writes the image's CA bundle plus the custom certificates to the ssl-path
+          volume, which the exporter mounts at /etc/ssl/certs. */}}
           command:
             - 'sh'
             - '-c'
-            - >
-              mkdir -p /etc/ssl/certs;
-              update-ca-certificates;
+            - |
+              set -eu
+              bundle=/etc/opencost/ca-trust/ca-certificates.crt
+              cat /etc/ssl/certs/ca-certificates.crt > "${bundle}"
+              for cert in /usr/local/share/ca-certificates/*; do
+                if [ -f "${cert}" ]; then
+                  echo >> "${bundle}"
+                  cat "${cert}" >> "${bundle}"
+                fi
+              done
           volumeMounts:
             - name: ca-certs-secret
               mountPath: "/usr/local/share/ca-certificates"
               readOnly: true
             - name: ssl-path
-              mountPath: "/etc/ssl/certs"
+              mountPath: "/etc/opencost/ca-trust"
               readOnly: false
           {{- end}}
       containers:

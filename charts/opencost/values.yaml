@@ -912,6 +912,23 @@ opencost:
     caCertsSecret: ca-certs-secret # The name of the Secret containing custom CA certificates to mount to the opencost container.
     # caCertsConfig: ca-certs-config  # The name of the ConfigMap containing the CA trust configuration.
     resources: {}
+    # The init container writes the CA bundle of this image, from
+    # /etc/ssl/certs/ca-certificates.crt, plus every certificate in the Secret or
+    # ConfigMap, to the bundle that the exporter reads. The image needs a POSIX
+    # shell, `cat`, and a CA bundle at that path. It does not need root.
+    # TODO(maintainer): decide whether to publish a project-owned init image, and
+    # how to keep this digest current.
+    image:
+      # -- update-ca-trust init container image registry
+      registry: docker.io
+      # -- update-ca-trust init container image name
+      repository: library/alpine
+      # -- update-ca-trust init container image tag, pinned by digest
+      tag: "3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+      # -- update-ca-trust init container image pull policy
+      pullPolicy: IfNotPresent
+      # -- Override the full update-ca-trust init container image name
+      fullImageName: null
 
   platforms:
     openshift:
