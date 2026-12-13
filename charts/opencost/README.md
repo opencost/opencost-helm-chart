@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -271,6 +271,11 @@ $ helm install opencost opencost/opencost
 | opencost.ui.useIPv6 | bool | `true` |  |
 | opencost.updateCaTrust.caCertsSecret | string | `"ca-certs-secret"` |  |
 | opencost.updateCaTrust.enabled | bool | `false` |  |
+| opencost.updateCaTrust.image.fullImageName | string | `nil` | Override the full update-ca-trust init container image name |
+| opencost.updateCaTrust.image.pullPolicy | string | `"IfNotPresent"` | update-ca-trust init container image pull policy |
+| opencost.updateCaTrust.image.registry | string | `"docker.io"` | update-ca-trust init container image registry |
+| opencost.updateCaTrust.image.repository | string | `"library/alpine"` | update-ca-trust init container image name |
+| opencost.updateCaTrust.image.tag | string | `"3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"` | update-ca-trust init container image tag, pinned by digest |
 | opencost.updateCaTrust.resources | object | `{}` |  |
 | opencost.updateCaTrust.securityContext.allowPrivilegeEscalation | bool | `false` |  |
 | opencost.updateCaTrust.securityContext.readOnlyRootFilesystem | bool | `true` |  |

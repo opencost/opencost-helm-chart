@@ -266,6 +266,16 @@ apiVersion: networking.k8s.io/v1beta1
 {{- end -}}
 {{- end -}}
 
+{{- define "opencost.updateCaTrust.fullImageName" -}}
+{{- with .Values.opencost.updateCaTrust.image -}}
+{{- if .fullImageName -}}
+{{- .fullImageName -}}
+{{- else -}}
+{{- .registry -}}/{{- .repository -}}:{{- .tag -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "opencostUi.imageTag" -}}
 {{- .Values.opencost.ui.image.tag | default (printf "%s" .Chart.AppVersion) -}}
 {{- end -}}
