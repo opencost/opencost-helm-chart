@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -80,7 +80,7 @@ $ helm install opencost opencost/opencost
 | opencost.exporter.aws.access_key_id | string | `""` | AWS secret key id |
 | opencost.exporter.aws.secret_access_key | string | `""` | AWS secret access key |
 | opencost.exporter.cloudProviderApiKey | string | `""` | The GCP Pricing API requires a key. This is supplied just for evaluation. |
-| opencost.exporter.collectorDataSource.enabled | bool | `false` |  |
+| opencost.exporter.collectorDataSource.enabled | bool | `false` | Use the collector data source. It reads each node's kubelet Summary API (`/stats/summary`) through the API server's node proxy, so the chart also grants `get` on `nodes/proxy` in the ClusterRole. That permission gives access to the kubelet API on every node. |
 | opencost.exporter.collectorDataSource.networkPort | int | `3001` | The port at which network pods are open to egress |
 | opencost.exporter.collectorDataSource.restoreWorkers | int | `0` | The number of workers that read and decode the collector's saved data at startup. Each worker can hold one decoded snapshot in memory, so lower it if the pod runs out of memory at startup. 0 leaves COLLECTOR_RESTORE_WORKERS unset, so OpenCost uses its own default: the container CPU limit, capped at 16. Set it to go above 16 or to use fewer workers. Requires OpenCost newer than v1.121.5 |
 | opencost.exporter.collectorDataSource.retention10m | int | `36` | The number of 10m intervals the Collector DataSource should maintain |
@@ -299,7 +299,7 @@ $ helm install opencost opencost/opencost
 | podLabels | object | `{}` | Labels to add to the OpenCost Pod |
 | podSecurityContext | object | `{}` | Holds pod-level security attributes and common container settings |
 | priorityClassName | string | `nil` | Pod priority |
-| rbac.enabled | bool | `true` |  |
+| rbac.enabled | bool | `true` | Create the ClusterRole and ClusterRoleBinding, and a Role and RoleBinding that grant read access to ConfigMaps in the install namespace and, if `external.nodeLabels.namespace` is set, in that namespace. |
 | secretAnnotations | object | `{}` | Annotations to add to the Secret |
 | service.annotations | object | `{}` | Annotations to add to the service |
 | service.enabled | bool | `true` |  |

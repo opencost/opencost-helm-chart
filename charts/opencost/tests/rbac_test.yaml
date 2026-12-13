@@ -1,0 +1,139 @@
+suite: test RBAC
+templates:
+  - templates/clusterrole.yaml
+  - templates/role.yaml
+  - templates/rolebinding.yaml
+release:
+  name: opencost
+  namespace: opencost
+tests:
+  - it: should not grant cluster-wide read access to ConfigMaps
+    template: templates/clusterrole.yaml
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - notContains:
+          path: rules[0].resources
+          content: configmaps
+      - notContains:
+          path: rules[0].resources
+          content: nodes/proxy
+
+  - it: should grant get on nodes/proxy only when the collector data source is enabled
+    template: templates/clusterrole.yaml
+    set:
+      opencost:
+        exporter:
+          collectorDataSource:
+            enabled: true
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources:
+              - nodes/proxy
+            verbs:
+              - get
+      - notContains:
+          path: rules[0].resources
+          content: nodes/proxy
+
+  - it: should grant read access to ConfigMaps in the install namespace
+    template: templates/role.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: opencost
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources:
+                - configmaps
+              verbs:
+                - get
+                - list
+                - watch
+
+  - it: should bind the ConfigMap Role to the service account
+    template: templates/rolebinding.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: metadata.namespace
+          value: opencost
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: opencost
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: opencost
+              namespace: opencost
+
+  - it: should also grant read access in the external node labels namespace
+    set:
+      external:
+        nodeLabels:
+          configMapName: external-labels
+          namespace: infra
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: templates/role.yaml
+      - equal:
+          path: metadata.namespace
+          value: infra
+        template: templates/role.yaml
+        documentIndex: 1
+      - hasDocuments:
+          count: 2
+        template: templates/rolebinding.yaml
+      - equal:
+          path: metadata.namespace
+          value: infra
+        template: templates/rolebinding.yaml
+        documentIndex: 1
+      - equal:
+          path: subjects[0].namespace
+          value: opencost
+        template: templates/rolebinding.yaml
+        documentIndex: 1
+
+  - it: should not add a second Role when the external node labels are in the install namespace
+    set:
+      external:
+        nodeLabels:
+          configMapName: external-labels
+          namespace: opencost
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/role.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/rolebinding.yaml
+
+  - it: should not render the Role when RBAC is disabled
+    set:
+      rbac:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/role.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/rolebinding.yaml

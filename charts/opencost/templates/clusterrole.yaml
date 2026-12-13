@@ -9,12 +9,8 @@ metadata:
 rules:
   - apiGroups: [""]
     resources:
-      - configmaps
       - deployments
       - nodes
-      {{- if .Values.opencost.exporter.collectorDataSource.enabled }}
-      - nodes/proxy
-      {{- end }}
       - pods
       - services
       - resourcequotas
@@ -28,6 +24,16 @@ rules:
       - get
       - list
       - watch
+  {{- if .Values.opencost.exporter.collectorDataSource.enabled }}
+  # The collector data source reads each node's kubelet Summary API (/stats/summary)
+  # through the API server's node proxy, which needs get on nodes/proxy.
+  # This gives access to the kubelet API on every node, so it is only granted with the collector.
+  - apiGroups: [""]
+    resources:
+      - nodes/proxy
+    verbs:
+      - get
+  {{- end }}
   - apiGroups:
       - extensions
     resources:
