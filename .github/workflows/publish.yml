@@ -7,7 +7,8 @@ on:
 env:
   HELM_DOCS_VERSION: '1.13.1'
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   publish:
@@ -15,7 +16,10 @@ jobs:
       contents: write # for helm/chart-releaser-action to push chart release and create a release
       packages: write # for helm/chart-releaser-action to push chart release and create a release
       id-token: write # for helm/chart-releaser-action to push chart release and create a release
+      attestations: write # for actions/attest to store the provenance of the chart packages
     runs-on: ubuntu-latest
+    outputs:
+      charts: ${{ steps.push.outputs.charts }}
     steps:
       - name: Checkout
         uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4
@@ -38,6 +42,34 @@ jobs:
       - name: run helm-docs
         run: |
           helm-docs .
+      # TODO(maintainer): create the PGP signing key, store it as described
+      # below, and publish its public key so that users can verify .prov files.
+      - name: Prepare the chart signing key
+        env:
+          # ASCII-armored PGP private key. Without it, packages have no .prov file.
+          CHART_SIGNING_KEY: ${{ secrets.CHART_SIGNING_KEY }}
+          # Passphrase of the key, if it has one.
+          CHART_SIGNING_KEY_PASSPHRASE: ${{ secrets.CHART_SIGNING_KEY_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CHART_SIGNING_KEY}" ]]; then
+            echo "::notice::No chart signing key is set, so the chart packages have no .prov file."
+            exit 0
+          fi
+          gpg_dir="${RUNNER_TEMP}/chart-signing"
+          mkdir -m 700 "${gpg_dir}"
+          gpg --dearmor <<<"${CHART_SIGNING_KEY}" > "${gpg_dir}/secring.gpg"
+          key_name="$(gpg --batch --with-colons --import-options show-only --import "${gpg_dir}/secring.gpg" \
+            | awk -F: '$1 == "uid" { print $10; exit }')"
+          {
+            echo "CR_SIGN=true"
+            echo "CR_KEY=${key_name}"
+            echo "CR_KEYRING=${gpg_dir}/secring.gpg"
+          } >> "${GITHUB_ENV}"
+          if [[ -n "${CHART_SIGNING_KEY_PASSPHRASE}" ]]; then
+            printf '%s' "${CHART_SIGNING_KEY_PASSPHRASE}" > "${gpg_dir}/passphrase"
+            echo "CR_PASSPHRASE_FILE=${gpg_dir}/passphrase" >> "${GITHUB_ENV}"
+          fi
       - name: Login to GHCR
         uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
         with:
@@ -55,15 +87,32 @@ jobs:
 
       - uses: sigstore/cosign-installer@59acb6260d9c0ba8f4a2f9d9b48431a222b68e20 # v3.5.0
       - name: Push chart to GHCR
+        id: push
         run: |
+          set -euo pipefail
           shopt -s nullglob
-          for pkg in .cr-release-packages/*; do
-            if [ -z "${pkg:-}" ]; then
-              break
+          charts='[]'
+          for pkg in .cr-release-packages/*.tgz; do
+            # helm push also uploads "${pkg}.prov" when it exists.
+            output="$(helm push "${pkg}" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER}/charts" 2>&1)"
+            echo "${output}"
+            pushed="$(awk '/^Pushed:/ { print $2 }' <<<"${output}")"
+            digest="$(awk '/^Digest:/ { print $2 }' <<<"${output}")"
+            if [[ -z "${pushed}" || -z "${digest}" ]]; then
+              echo "::error::Could not read the reference and digest of ${pkg} from the helm push output."
+              exit 1
             fi
-            helm push "${pkg}" oci://ghcr.io/"${GITHUB_REPOSITORY_OWNER}"/charts |& tee .digest
-            cosign sign --yes $(cat .digest | awk -F "[, ]+" '/Pushed/{print $NF}')
+            repository="${pushed%:*}"
+            cosign sign --yes "${repository}@${digest}"
+            charts="$(jq -c --arg chart "${repository##*/}" --arg version "${pushed##*:}" --arg digest "${digest}" \
+              '. + [{chart: $chart, version: $version, digest: $digest}]' <<<"${charts}")"
           done
+          echo "charts=${charts}" >> "${GITHUB_OUTPUT}"
+      - name: Attest build provenance of the chart packages
+        if: steps.push.outputs.charts != '[]'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: .cr-release-packages/*.tgz
       - uses: oras-project/setup-oras@ca28077386065e263c03428f4ae0c09024817c93 # v1
         with:
           version: 1.2.0
@@ -72,3 +121,60 @@ jobs:
           oras push ghcr.io/"${GITHUB_REPOSITORY_OWNER}"/charts/opencost:artifacthub.io \
           --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
           artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+
+  attest:
+    needs: publish
+    if: needs.publish.outputs.charts != '' && needs.publish.outputs.charts != '[]'
+    permissions:
+      contents: write # for gh to attach the SBOM to the chart release
+      packages: write # for actions/attest to push the attestations to GHCR
+      id-token: write # for actions/attest to sign the attestations
+      attestations: write # for actions/attest to store the attestations
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.publish.outputs.charts) }}
+    env:
+      CHART: ${{ matrix.chart }}
+      VERSION: ${{ matrix.version }}
+      DIGEST: ${{ matrix.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Helm
+        uses: azure/setup-helm@5119fcb9089d432beecbf79bb2c7915207344b78 # v3
+
+      - name: Generate the SBOM
+        run: |
+          .github/scripts/chart-sbom.sh "charts/${CHART}" "ghcr.io/${GITHUB_REPOSITORY_OWNER}/charts/${CHART}" "${DIGEST}" \
+            > "${CHART}-${VERSION}.cdx.json"
+      - name: Login to GHCR
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/charts/${{ matrix.chart }}
+          subject-digest: ${{ matrix.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/charts/${{ matrix.chart }}
+          subject-digest: ${{ matrix.digest }}
+          sbom-path: ${{ matrix.chart }}-${{ matrix.version }}.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attach the SBOM to the chart release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${CHART}-${VERSION}" "${CHART}-${VERSION}.cdx.json" \
+            --clobber --repo "${GITHUB_REPOSITORY}"
