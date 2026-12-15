@@ -1,49 +1,171 @@
 {{- $apiVersion := (include "networkingAPIVersion" .) }}
 {{- if .Values.networkPolicies.enabled -}}
-{{- if .Values.opencost.prometheus.internal.enabled }}
+{{- $np := .Values.networkPolicies -}}
+{{- $namespace := include "opencost.namespace" . -}}
+{{- $metadataServer := $np.metadataServer | default dict -}}
+{{- /* An egress rule with no ports and no peers allows every destination, so an empty port list is refused. */}}
+{{- if and $np.kubeAPIServer.enabled (not $np.kubeAPIServer.ports) }}
+{{- fail "networkPolicies.kubeAPIServer.ports is empty, which would allow egress on every port. List the API server ports, or set networkPolicies.kubeAPIServer.enabled to false." }}
+{{- end }}
+{{- if and $np.cloudApis.enabled (not $np.cloudApis.ports) }}
+{{- fail "networkPolicies.cloudApis.ports is empty, which would allow egress on every port. List the ports, or set networkPolicies.cloudApis.enabled to false." }}
+{{- end }}
+{{- if $metadataServer.enabled }}
+{{- range $metadataServer.endpoints }}
+{{- if or (not .cidr) (not .ports) }}
+{{- fail "Each networkPolicies.metadataServer.endpoints entry needs a cidr and at least one port." }}
+{{- end }}
+{{- end }}
+{{- end }}
 ---
 {{ $apiVersion }}
 kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-opencost
-  namespace: {{ include "opencost.namespace" . }}
+  namespace: {{ $namespace }}
+  labels: {{- include "opencost.labels" . | nindent 4 }}
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: opencost
+    matchLabels: {{- include "opencost.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
     - Egress
   ingress:
+    {{- if .Values.opencost.ui.enabled }}
+    # The UI proxies API requests to the exporter through the Service, so the pod reaches itself.
     - from:
-      - podSelector:
-          matchLabels:
-          {{- range $key, $val := .Values.networkPolicies.prometheus.labels }}
-            {{ $key }}: {{ $val }}
-          {{- end }}
-        {{- if ne .Values.networkPolicies.prometheus.namespace .Release.Namespace }}
-        namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: {{ .Values.networkPolicies.prometheus.namespace }}
-        {{- end }}
+        - podSelector:
+            matchLabels: {{- include "opencost.selectorLabels" . | nindent 14 }}
       ports:
-      - port: 9003
+        - port: {{ .Values.opencost.exporter.apiPort }}
+          protocol: TCP
+    {{- end }}
+    {{- if .Values.opencost.prometheus.internal.enabled }}
+    # Prometheus scrapes the exporter's metrics.
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $np.prometheus.labels | nindent 14 }}
+          {{- if ne $np.prometheus.namespace $namespace }}
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.prometheus.namespace }}
+          {{- end }}
+      ports:
+        - port: {{ .Values.opencost.exporter.apiPort }}
+          protocol: TCP
+    {{- end }}
+    {{- with $np.api.from }}
+    - from: {{- toYaml . | nindent 8 }}
+      ports:
+        - port: {{ $.Values.opencost.exporter.apiPort }}
+          protocol: TCP
+    {{- end }}
+    {{- if .Values.opencost.ui.enabled }}
+    {{- with $np.ui.from }}
+    - from: {{- toYaml . | nindent 8 }}
+      ports:
+        - port: {{ $.Values.opencost.ui.uiPort }}
+          protocol: TCP
+    {{- end }}
+    {{- end }}
+    {{- if .Values.opencost.mcp.enabled }}
+    {{- with $np.mcp.from }}
+    - from: {{- toYaml . | nindent 8 }}
+      ports:
+        - port: {{ $.Values.opencost.mcp.port }}
+          protocol: TCP
+    {{- end }}
+    {{- end }}
+    {{- with $np.extraIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   egress:
+    {{- if .Values.opencost.ui.enabled }}
+    # The UI proxies API requests to the exporter through the Service, so the pod reaches itself.
     - to:
-      - podSelector:
-          matchLabels:
-          {{- range $key, $val := .Values.networkPolicies.prometheus.labels }}
-            {{ $key }}: {{ $val }}
-          {{- end }}
-        {{- if ne .Values.networkPolicies.prometheus.namespace .Release.Namespace }}
-        namespaceSelector:
-          matchLabels:
-            kubernetes.io/metadata.name: {{ .Values.networkPolicies.prometheus.namespace }}
-        {{- end }}
+        - podSelector:
+            matchLabels: {{- include "opencost.selectorLabels" . | nindent 14 }}
       ports:
-      - port: {{ .Values.networkPolicies.prometheus.port }}
-    {{- if .Values.networkPolicies.extraEgress -}}
-      {{ toYaml .Values.networkPolicies.extraEgress | nindent 4 }}
-    {{- end -}}
-{{- end }}
+        - port: {{ .Values.opencost.exporter.apiPort }}
+          protocol: TCP
+    {{- end }}
+    {{- if $np.dns.enabled }}
+    # DNS lookups. Without them the UI cannot start and the exporter cannot resolve any host.
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        {{- if .Values.opencost.platforms.openshift.enabled }}
+        - port: 5353
+          protocol: UDP
+        - port: 5353
+          protocol: TCP
+        {{- end }}
+      {{- with $np.dns.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $np.kubeAPIServer.enabled }}
+    # The Kubernetes API server.
+    - ports:
+        {{- range $np.kubeAPIServer.ports }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+      {{- with $np.kubeAPIServer.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $np.cloudApis.enabled }}
+    # Cloud pricing and billing APIs.
+    - ports:
+        {{- range $np.cloudApis.ports }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+      {{- with $np.cloudApis.to }}
+      to: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $metadataServer.enabled }}
+    {{- range $metadataServer.endpoints }}
+    # A cloud instance metadata or credential endpoint.
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr }}
+      ports:
+        {{- range .ports }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- end }}
+    {{- end }}
+    {{- if .Values.opencost.prometheus.internal.enabled }}
+    # The in-cluster Prometheus.
+    - to:
+        - podSelector:
+            matchLabels: {{- toYaml $np.prometheus.labels | nindent 14 }}
+          {{- if ne $np.prometheus.namespace $namespace }}
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.prometheus.namespace }}
+          {{- end }}
+      ports:
+        - port: {{ $np.prometheus.port }}
+          protocol: TCP
+    {{- end }}
+    {{- if .Values.opencost.exporter.collectorDataSource.enabled }}
+    # The collector data source scrapes network-costs and DCGM exporter pods in any namespace.
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: {{ .Values.opencost.exporter.collectorDataSource.networkPort }}
+          protocol: TCP
+        - port: 9400
+          protocol: TCP
+    {{- end }}
+    {{- with $np.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 {{- end }}

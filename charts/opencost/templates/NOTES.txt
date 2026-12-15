@@ -17,5 +17,34 @@ To verify that OpenCost is running, execute the following commands:
    export POD_NAME=$(kubectl get pod -l app.kubernetes.io/instance={{ .Release.Name }} -n {{ .Release.Namespace }} -o jsonpath="{.items[0].metadata.name}")
    kubectl -n {{ .Release.Namespace }} port-forward $POD_NAME 9090
 
+{{- if .Values.networkPolicies.enabled }}
+{{- $np := .Values.networkPolicies }}
+{{- $ui := .Values.opencost.ui }}
+{{- $exporter := .Values.opencost.exporter }}
+{{- $mcp := .Values.opencost.mcp }}
+{{- if and $ui.enabled (or $ui.ingress.enabled $ui.httpRoute.enabled $ui.route.enabled) (not $np.ui.from) }}
+
+WARNING: The NetworkPolicy blocks traffic to the UI from other pods, including your ingress controller or gateway.
+   Set networkPolicies.ui.from to the peers that should reach it.
+{{- end }}
+{{- if and (or $exporter.apiIngress.enabled $exporter.apiHttpRoute.enabled) (not $np.api.from) }}
+
+WARNING: The NetworkPolicy blocks traffic to the API from other pods, including your ingress controller or gateway.
+   Set networkPolicies.api.from to the peers that should reach it.
+{{- end }}
+{{- if and $mcp.enabled (or $mcp.ingress.enabled $mcp.httpRoute.enabled) (not $np.mcp.from) }}
+
+WARNING: The NetworkPolicy blocks traffic to the MCP server from other pods, including your ingress controller or gateway.
+   Set networkPolicies.mcp.from to the peers that should reach it.
+{{- end }}
+{{- if and $np.kubeAPIServer.enabled (not $np.kubeAPIServer.to) (or (not $np.cloudApis.enabled) $np.cloudApis.to) }}
+
+WARNING: networkPolicies.cloudApis is turned off or narrowed, but networkPolicies.kubeAPIServer.to is empty,
+   so the NetworkPolicy still allows egress on ports {{ join ", " $np.kubeAPIServer.ports }} to any destination.
+   To limit it, set networkPolicies.kubeAPIServer.to to the addresses that this command shows:
+   kubectl get endpoints kubernetes -n default
+{{- end }}
+{{- end }}
+
 For more information, visit the OpenCost documentation:
 https://www.opencost.io/docs/

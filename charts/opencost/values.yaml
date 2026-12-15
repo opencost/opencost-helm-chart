@@ -79,12 +79,14 @@ serviceAccount:
   # -- Whether pods running as this service account should have an API token automatically mounted
   automountServiceAccountToken: true
 
-# NetworkPolicies for ingress
+# NetworkPolicy for the OpenCost pod. It allows the traffic OpenCost needs and blocks the rest.
+# `kubectl port-forward` does not go through NetworkPolicy, so it works whatever the peers below are.
 networkPolicies:
   # -- Specifies whether networkpolicies should be created
-  enabled: false
+  enabled: true
 
-  # -- Internal Prometheus settings related to NetworkPolicies
+  # -- Internal Prometheus settings related to NetworkPolicies.
+  # With `opencost.prometheus.internal.enabled`, these pods may scrape the exporter, and the exporter may query them.
   prometheus:
     # -- Namespace where internal Prometheus is installed
     namespace: prometheus-system
@@ -94,7 +96,82 @@ networkPolicies:
     labels:
       app.kubernetes.io/name: prometheus
 
-  # -- Extra egress rule
+  dns:
+    # -- Allow egress for DNS lookups on port 53, and on port 5353 on OpenShift.
+    # Without DNS, the UI cannot start and the exporter cannot resolve any host.
+    enabled: true
+    # -- Peers that DNS lookups may go to. Empty allows any destination, which also covers NodeLocal DNSCache.
+    # To narrow it, for example: `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]`
+    to: []
+
+  kubeAPIServer:
+    # -- Allow egress to the Kubernetes API server, which the exporter reads cluster state from
+    enabled: true
+    # -- Ports of the Kubernetes API server. NetworkPolicy matches the port after Service address translation,
+    # so this lists the `kubernetes` Service port and the port the API server commonly listens on.
+    # It must not be empty while the rule is enabled: a rule with no ports allows every port.
+    ports:
+      - 443
+      - 6443
+    # -- Peers for the Kubernetes API server. Empty allows any destination on these ports, including 443, so
+    # turning off `cloudApis` or narrowing `cloudApis.to` does not limit outbound 443 unless this is narrowed too.
+    # To narrow it, list an `ipBlock` for each address that `kubectl get endpoints kubernetes -n default` shows,
+    # for example `[{ipBlock: {cidr: 192.0.2.10/32}}]`. The address differs per cluster, so the chart does not set it.
+    to: []
+
+  cloudApis:
+    # -- Allow egress to cloud pricing and billing APIs, for on-demand pricing and cloud costs.
+    # This also covers plugin downloads and an external Prometheus on these ports.
+    # Turn it off for clusters that use custom or CSV pricing only, and narrow `kubeAPIServer.to` too:
+    # while that is empty, the API server rule allows ports 443 and 6443 to any destination.
+    enabled: true
+    # -- Ports of the cloud pricing and billing APIs. It must not be empty while the rule is enabled.
+    ports:
+      - 443
+    # -- Peers for cloud pricing and billing APIs. Empty allows any destination on these ports.
+    # To narrow it, list `ipBlock` entries, or the selectors of an egress proxy.
+    to: []
+
+  metadataServer:
+    # -- Allow egress to the cloud instance metadata and credential endpoints. The exporter gets credentials from them
+    # with GKE Workload Identity, EKS Pod Identity, and node or managed identities on GCE, EC2 and Azure, and on GKE it
+    # also reads the project from them. Turn it off on clusters that need none of these.
+    enabled: true
+    # -- The endpoints, each an `ipBlock` CIDR and its TCP ports. Each entry needs at least one port.
+    # 169.254.169.254:80 is the instance metadata service on GCE, EC2 and Azure, and the GKE metadata server with
+    # Dataplane V2. 169.254.169.252:988 is the GKE metadata server without Dataplane V2. 169.254.170.23:80 is the
+    # EKS Pod Identity Agent. fd00:ec2::254 and fd00:ec2::23 are the IPv6 addresses of the last two on EC2 and EKS.
+    endpoints:
+      - cidr: 169.254.169.254/32
+        ports: [80]
+      - cidr: 169.254.169.252/32
+        ports: [988]
+      - cidr: 169.254.170.23/32
+        ports: [80]
+      - cidr: fd00:ec2::254/128
+        ports: [80]
+      - cidr: fd00:ec2::23/128
+        ports: [80]
+
+  api:
+    # -- Peers allowed to reach the API port (`opencost.exporter.apiPort`), besides Prometheus and the OpenCost pod itself.
+    # For example, the ingress controller when `opencost.exporter.apiIngress.enabled` is true.
+    from: []
+
+  ui:
+    # -- Peers allowed to reach the UI port (`opencost.ui.uiPort`). Empty allows none.
+    # For example, the ingress controller when `opencost.ui.ingress.enabled` is true:
+    # `[{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]`
+    from: []
+
+  mcp:
+    # -- Peers allowed to reach the MCP server port (`opencost.mcp.port`). Empty allows none.
+    from: []
+
+  # -- Extra ingress rules
+  extraIngress: []
+
+  # -- Extra egress rule, for example for an external Prometheus or Thanos on a port other than those above
   extraEgress: []
 
 # --  Strategy to be used for the Deployment
