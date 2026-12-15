@@ -1,0 +1,39 @@
+suite: test config checksum annotation
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: opencost
+  namespace: default
+tests:
+  - it: should set the checksum on the pod template and not on the Deployment
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/configs"]
+          pattern: ^[0-9a-f]{64}$
+      - notExists:
+          path: metadata.annotations
+
+  - it: should keep annotations and podAnnotations next to the checksum
+    template: templates/deployment.yaml
+    set:
+      annotations:
+        example.com/deployment: "yes"
+      podAnnotations:
+        example.com/pod: "yes"
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/deployment: "yes"
+      - exists:
+          path: spec.template.metadata.annotations["checksum/configs"]
+      - equal:
+          path: spec.template.metadata.annotations["example.com/pod"]
+          value: "yes"
