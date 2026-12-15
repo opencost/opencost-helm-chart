@@ -90,6 +90,117 @@ tests:
               - port: 443
                 protocol: TCP
 
+  # An egress rule with no ports and no peers allows every destination.
+  - it: should refuse an empty kubeAPIServer.ports list
+    set:
+      networkPolicies:
+        kubeAPIServer:
+          ports: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "networkPolicies.kubeAPIServer.ports is empty"
+
+  - it: should refuse an empty cloudApis.ports list
+    set:
+      networkPolicies:
+        cloudApis:
+          ports: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "networkPolicies.cloudApis.ports is empty"
+
+  - it: should allow an empty ports list when its rule is turned off
+    set:
+      networkPolicies:
+        kubeAPIServer:
+          enabled: false
+          ports: []
+        cloudApis:
+          enabled: false
+          ports: []
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should allow the cloud instance metadata and credential endpoints only
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 169.254.169.254/32
+            ports:
+              - port: 80
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 169.254.169.252/32
+            ports:
+              - port: 988
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 169.254.170.23/32
+            ports:
+              - port: 80
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: fd00:ec2::254/128
+            ports:
+              - port: 80
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: fd00:ec2::23/128
+            ports:
+              - port: 80
+                protocol: TCP
+
+  - it: should not allow the metadata endpoints when metadataServer is turned off
+    set:
+      networkPolicies:
+        metadataServer:
+          enabled: false
+    asserts:
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 169.254.169.254/32
+          any: true
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 169.254.169.252/32
+          any: true
+
+  - it: should refuse a metadata endpoint without ports
+    set:
+      networkPolicies:
+        metadataServer:
+          endpoints:
+            - cidr: 169.254.169.254/32
+              ports: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "needs a cidr and at least one port"
+
   - it: should allow DNS on port 5353 on OpenShift
     set:
       opencost:

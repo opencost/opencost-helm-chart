@@ -25,7 +25,7 @@ The chart creates a NetworkPolicy for the OpenCost pod by default. It allows:
 
 - ingress to the API port from the in-cluster Prometheus (`networkPolicies.prometheus`), and from the pod itself, because the UI proxies API requests through the Service;
 - ingress to the API, UI and MCP ports from the peers in `networkPolicies.api.from`, `networkPolicies.ui.from` and `networkPolicies.mcp.from`, which are empty by default;
-- egress for DNS, to the Kubernetes API server, to cloud pricing and billing APIs on port 443, to the in-cluster Prometheus, and, with the collector data source, to network-costs and DCGM exporter pods.
+- egress for DNS, to the Kubernetes API server, to cloud pricing and billing APIs on port 443, to the cloud instance metadata and credential endpoints (`networkPolicies.metadataServer`), to the in-cluster Prometheus, and, with the collector data source, to network-costs and DCGM exporter pods.
 
 `kubectl port-forward` does not go through NetworkPolicy, so it works as before. If you reach the UI through an Ingress, a Gateway or a Route, allow traffic from your ingress controller, for example:
 
@@ -52,6 +52,10 @@ networkPolicies:
       - ipBlock:
           cidr: 192.0.2.10/32
 ```
+
+The exporter gets cloud credentials from the instance metadata service or a credential agent when it uses GKE Workload Identity, EKS Pod Identity, or a node or managed identity on GCE, EC2 or Azure. `networkPolicies.metadataServer.endpoints` allows those addresses and ports only: `169.254.169.254` port 80, the GKE metadata server at `169.254.169.252` port 988 on clusters without GKE Dataplane V2, the EKS Pod Identity Agent at `169.254.170.23` port 80, and their IPv6 addresses on EC2 and EKS. If the exporter uses keys from a Secret and the cluster is not on GKE, you can set `networkPolicies.metadataServer.enabled: false`.
+
+The `ports` lists of `networkPolicies.kubeAPIServer` and `networkPolicies.cloudApis` must not be empty while those rules are enabled, because a rule with no ports allows every port. The chart refuses to render with an empty list.
 
 The same applies when you narrow `networkPolicies.cloudApis.to`. Whether an `ipBlock` applies to traffic sent to a Service address depends on the network plugin (see [Behavior of ipBlock selectors](https://kubernetes.io/docs/concepts/services-networking/network-policies/#behavior-of-ipblock-selectors)), so check that the exporter still reaches the API server after the change.
 

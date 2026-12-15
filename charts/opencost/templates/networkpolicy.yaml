@@ -2,6 +2,21 @@
 {{- if .Values.networkPolicies.enabled -}}
 {{- $np := .Values.networkPolicies -}}
 {{- $namespace := include "opencost.namespace" . -}}
+{{- $metadataServer := $np.metadataServer | default dict -}}
+{{- /* An egress rule with no ports and no peers allows every destination, so an empty port list is refused. */}}
+{{- if and $np.kubeAPIServer.enabled (not $np.kubeAPIServer.ports) }}
+{{- fail "networkPolicies.kubeAPIServer.ports is empty, which would allow egress on every port. List the API server ports, or set networkPolicies.kubeAPIServer.enabled to false." }}
+{{- end }}
+{{- if and $np.cloudApis.enabled (not $np.cloudApis.ports) }}
+{{- fail "networkPolicies.cloudApis.ports is empty, which would allow egress on every port. List the ports, or set networkPolicies.cloudApis.enabled to false." }}
+{{- end }}
+{{- if $metadataServer.enabled }}
+{{- range $metadataServer.endpoints }}
+{{- if or (not .cidr) (not .ports) }}
+{{- fail "Each networkPolicies.metadataServer.endpoints entry needs a cidr and at least one port." }}
+{{- end }}
+{{- end }}
+{{- end }}
 ---
 {{ $apiVersion }}
 kind: NetworkPolicy
@@ -112,6 +127,19 @@ spec:
       {{- with $np.cloudApis.to }}
       to: {{- toYaml . | nindent 8 }}
       {{- end }}
+    {{- end }}
+    {{- if $metadataServer.enabled }}
+    {{- range $metadataServer.endpoints }}
+    # A cloud instance metadata or credential endpoint.
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr }}
+      ports:
+        {{- range .ports }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- end }}
     {{- end }}
     {{- if .Values.opencost.prometheus.internal.enabled }}
     # The in-cluster Prometheus.
