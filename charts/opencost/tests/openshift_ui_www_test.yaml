@@ -19,6 +19,8 @@ tests:
           openshift:
             enabled: true
         ui:
+          image:
+            fullImageName: example.com/opencost-ui:test
           securityContext:
             readOnlyRootFilesystem: true
     asserts:
@@ -30,7 +32,7 @@ tests:
           value: ["cp", "-r", "/var/www/.", "/mnt/var-www/"]
       - equal:
           path: spec.template.spec.initContainers[0].image
-          value: ghcr.io/opencost/opencost-ui:1.121.3@sha256:99ee2db766a074fcbc321bbddfae1851c159339f463a3c32a9ba87727576a3ed
+          value: example.com/opencost-ui:test
       - equal:
           path: spec.template.spec.initContainers[0].securityContext.readOnlyRootFilesystem
           value: true
