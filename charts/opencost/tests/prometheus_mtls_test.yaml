@@ -125,6 +125,29 @@ tests:
                 - key: client-key.pem
                   path: client-key.pem
 
+  - it: should keep a numeric secret name as a string
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        prometheus:
+          mtls:
+            enabled: true
+            existingSecretName: "123"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: prometheus-mtls
+            secret:
+              secretName: "123"
+              items:
+                - key: ca.crt
+                  path: ca.crt
+                - key: tls.crt
+                  path: tls.crt
+                - key: tls.key
+                  path: tls.key
+
   - it: should fail when mTLS is enabled without a secret name
     template: templates/deployment.yaml
     set:

@@ -596,7 +596,7 @@ spec:
         {{- if .Values.opencost.prometheus.mtls.enabled }}
         - name: prometheus-mtls
           secret:
-            secretName: {{ required "opencost.prometheus.mtls.existingSecretName is required when opencost.prometheus.mtls.enabled is true" .Values.opencost.prometheus.mtls.existingSecretName }}
+            secretName: {{ required "opencost.prometheus.mtls.existingSecretName is required when opencost.prometheus.mtls.enabled is true" .Values.opencost.prometheus.mtls.existingSecretName | quote }}
             items:
               - key: {{ .Values.opencost.prometheus.mtls.caKey | quote }}
                 path: {{ .Values.opencost.prometheus.mtls.caKey | quote }}
