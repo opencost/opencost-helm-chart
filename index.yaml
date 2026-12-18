@@ -2,6 +2,29 @@ apiVersion: v1
 entries:
   opencost:
   - apiVersion: v2
+    appVersion: 1.122.0
+    created: "2026-12-18T16:35:50.154641592Z"
+    description: OpenCost and OpenCost UI
+    digest: b11f5e0cb3c394fd1e2b9a56f4ffa72ab1dedde2cdf8672b12c6ef8430a1f35d
+    home: https://github.com/opencost/opencost-helm-chart
+    keywords:
+    - cloud-costs
+    - cost-optimization
+    - finops
+    - monitoring
+    - opencost
+    maintainers:
+    - name: jessegoodier
+    - name: toscott
+    - name: mittal-ishaan
+    - email: rafa@stormforge.io
+      name: brito-rafa
+    name: opencost
+    type: application
+    urls:
+    - https://github.com/opencost/opencost-helm-chart/releases/download/opencost-2.5.37/opencost-2.5.37.tgz
+    version: 2.5.37
+  - apiVersion: v2
     appVersion: 1.121.5
     created: "2026-12-10T15:59:46.466932179Z"
     description: OpenCost and OpenCost UI
@@ -3288,4 +3311,4 @@ entries:
     urls:
     - https://github.com/opencost/opencost-helm-chart/releases/download/0.1.0-helm/opencost-parquet-exporter-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T15:59:46.78008371Z"
+generated: "2026-12-18T16:35:50.367367078Z"
