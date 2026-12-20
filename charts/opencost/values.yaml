@@ -41,8 +41,9 @@ plugins:
     # If empty, falls back to downloading plugins based on keys in configs (legacy behavior).
     plugins: []
   folder: /opt/opencost/plugin
-  # leave this commented to always download most recent version of plugins
-  # version: <INSERT_SPECIFIC_PLUGINS_VERSION>
+  # -- opencost-plugins release tag to download. Set to "" or null to download
+  # the latest release instead, which queries the GitHub API at every pod start.
+  version: v0.0.16
   # -- Use an existing Secret for plugin configuration instead of generating
   # one from `plugins.configs`. The referenced Secret MUST contain a
   # `<plugin>_config.json` key for every entry in `plugins.install.plugins`

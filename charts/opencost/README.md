@@ -294,6 +294,7 @@ $ helm install opencost opencost/opencost
 | plugins.install.securityContext.runAsNonRoot | bool | `true` |  |
 | plugins.install.securityContext.runAsUser | int | `1000` |  |
 | plugins.install.securityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
+| plugins.version | string | `"v0.0.16"` | opencost-plugins release tag to download. Set to "" or null to download the latest release instead, which queries the GitHub API at every pod start. |
 | podAnnotations | object | `{}` | Annotations to add to the OpenCost Pod |
 | podAutomountServiceAccountToken | bool | `true` | Enable automounting of service account token at the pod level |
 | podLabels | object | `{}` | Labels to add to the OpenCost Pod |
