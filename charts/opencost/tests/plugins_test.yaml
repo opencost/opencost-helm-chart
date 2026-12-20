@@ -106,6 +106,92 @@ tests:
           path: data["install_plugins.sh"]
           pattern: datadog\.ocplugin
 
+  # Test 5b: Install script pins the opencost-plugins release by default
+  - it: should pin the default plugins version and not query releases/latest
+    template: templates/install-plugins.yaml
+    set:
+      plugins:
+        enabled: true
+        existingSecret: my-external-secret
+        install:
+          enabled: true
+          plugins:
+            - datadog
+    asserts:
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: VER="v0\.0\.16"
+      - notMatchRegex:
+          path: data["install_plugins.sh"]
+          pattern: releases/latest
+
+  # Test 5c: An explicit plugins.version overrides the default pin
+  - it: should use an explicit plugins.version and not query releases/latest
+    template: templates/install-plugins.yaml
+    set:
+      plugins:
+        enabled: true
+        existingSecret: my-external-secret
+        version: v0.0.15
+        install:
+          enabled: true
+          plugins:
+            - datadog
+    asserts:
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: VER="v0\.0\.15"
+      - notMatchRegex:
+          path: data["install_plugins.sh"]
+          pattern: releases/latest
+
+  # Test 5d: An empty plugins.version opts in to the latest release, and the
+  # lookup fails loudly instead of producing an empty VER.
+  - it: should look up the latest release with curl -f and guard against an empty VER
+    template: templates/install-plugins.yaml
+    set:
+      plugins:
+        enabled: true
+        existingSecret: my-external-secret
+        version: ""
+        install:
+          enabled: true
+          plugins:
+            - datadog
+    asserts:
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: VER=\$\(curl -fsS https://api\.github\.com/repos/opencost/opencost-plugins/releases/latest
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: Could not determine the latest opencost-plugins release; set plugins\.version
+      - notMatchRegex:
+          path: data["install_plugins.sh"]
+          pattern: curl --silent
+
+  # Test 5e: A null plugins.version opts in to the latest release, like "".
+  - it: should look up the latest release when plugins.version is null
+    template: templates/install-plugins.yaml
+    set:
+      plugins:
+        enabled: true
+        existingSecret: my-external-secret
+        version: null
+        install:
+          enabled: true
+          plugins:
+            - datadog
+    asserts:
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: VER=\$\(curl -fsS https://api\.github\.com/repos/opencost/opencost-plugins/releases/latest
+      - matchRegex:
+          path: data["install_plugins.sh"]
+          pattern: Could not determine the latest opencost-plugins release; set plugins\.version
+      - notMatchRegex:
+          path: data["install_plugins.sh"]
+          pattern: VER="v0\.0\.16"
+
   # Test 6: No install script created when plugins disabled
   - it: should not create install-plugins configmap when plugins disabled
     template: templates/install-plugins.yaml
