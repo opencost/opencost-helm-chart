@@ -212,7 +212,7 @@ $ helm install opencost opencost/opencost
 | opencost.retention1h | int | `49` |  |
 | opencost.sigV4Proxy.extraEnv | string | `nil` |  |
 | opencost.sigV4Proxy.host | string | `"aps-workspaces.us-west-2.amazonaws.com"` |  |
-| opencost.sigV4Proxy.image | string | `"public.ecr.aws/aws-observability/aws-sigv4-proxy:latest"` |  |
+| opencost.sigV4Proxy.image | string | `"public.ecr.aws/aws-observability/aws-sigv4-proxy:1.13.1@sha256:d9e62d98e8a1fc8ba8859f491a5792f9134c453a38cc4f529145149eb255bfb9"` |  |
 | opencost.sigV4Proxy.imagePullPolicy | string | `"IfNotPresent"` |  |
 | opencost.sigV4Proxy.name | string | `"aps"` |  |
 | opencost.sigV4Proxy.port | int | `8005` |  |
@@ -286,7 +286,7 @@ $ helm install opencost opencost/opencost
 | plugins.existingSecret | string | `""` | Use an existing Secret for plugin configuration instead of generating one from `plugins.configs`. The referenced Secret MUST contain a `<plugin>_config.json` key for every entry in `plugins.install.plugins` (and for every plugin whose configs key would otherwise drive the install/mount list) -- the Deployment mounts those files via subPath and missing keys cause Pod startup failures. This is useful when using ExternalSecrets, Vault, or other secret-management tools so that plugin credentials do not have to be committed via `plugins.configs`. Mutually exclusive with `plugins.configs`: when `existingSecret` is set, the chart does not render a generated Secret and any `plugins.configs` entries would be silently ignored, so the chart will `fail` template rendering in that case. |
 | plugins.folder | string | `"/opt/opencost/plugin"` |  |
 | plugins.install.enabled | bool | `true` |  |
-| plugins.install.fullImageName | string | `"curlimages/curl:latest"` |  |
+| plugins.install.fullImageName | string | `"curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c"` |  |
 | plugins.install.plugins | list | `[]` | List of plugins to download, independent of `plugins.configs`. When specified, these plugins are downloaded regardless of what's in configs, which enables using `plugins.existingSecret` for credentials while still downloading plugin binaries. This list also drives which `<plugin>_config.json` subPaths the Deployment mounts, so each listed plugin MUST have a matching config source -- either a `plugins.configs.<plugin>` entry (when `plugins.existingSecret` is empty) or a `<plugin>_config.json` key in the Secret referenced by `plugins.existingSecret`. Missing entries cause Pod startup failures because the mounted subPath will not exist. When `plugins.existingSecret` is empty, the chart validates this at template-render time and fails with an actionable error; the check is skipped when `plugins.existingSecret` is set because the contents of an externally-managed Secret cannot be introspected from Helm. Example: ["datadog", "mongodb"]. If empty, falls back to downloading plugins based on keys in configs (legacy behavior). |
 | plugins.install.securityContext.allowPrivilegeEscalation | bool | `false` |  |
 | plugins.install.securityContext.capabilities.drop[0] | string | `"ALL"` |  |

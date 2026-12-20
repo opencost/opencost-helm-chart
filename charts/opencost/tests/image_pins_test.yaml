@@ -1,0 +1,30 @@
+suite: third-party images are pinned by digest
+# Renders deployment.yaml, so it must also load every template that the
+# `configsChecksum` helper includes, or the include fails to resolve.
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+tests:
+  - it: pins the plugin installer (curl) image by tag and digest
+    template: templates/deployment.yaml
+    set:
+      plugins.enabled: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "plugin-installer")].image
+          pattern: ^curlimages/curl:[^@:]+@sha256:[0-9a-f]{64}$
+
+  - it: pins the aws-sigv4-proxy sidecar image by tag and digest
+    template: templates/deployment.yaml
+    set:
+      opencost.prometheus.amp.enabled: true
+      opencost.prometheus.internal.enabled: false
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[?(@.name == "sigv4proxy")].image
+          pattern: ^public\.ecr\.aws/aws-observability/aws-sigv4-proxy:[^@:]+@sha256:[0-9a-f]{64}$
