@@ -558,7 +558,7 @@ spec:
         {{- if .Values.opencost.ui.enabled }}
         - name: opencost-ui-nginx-config-volume
           configMap:
-            name: opencost-ui-nginx-config
+            name: {{ include "opencost.fullname" . }}-ui-nginx-config
             items:
               - key: nginx.conf
                 path: default.nginx.conf

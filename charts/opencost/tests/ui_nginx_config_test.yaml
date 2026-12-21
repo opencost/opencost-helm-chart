@@ -1,0 +1,41 @@
+suite: test UI nginx ConfigMap name
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: team-a
+  namespace: default
+tests:
+  - it: should name the UI nginx ConfigMap after the release
+    template: templates/configmap-frontend.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: team-a-opencost-ui-nginx-config
+
+  - it: should mount the UI nginx ConfigMap of the same release
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: opencost-ui-nginx-config-volume
+            configMap:
+              name: team-a-opencost-ui-nginx-config
+              items:
+                - key: nginx.conf
+                  path: default.nginx.conf
+
+  - it: should keep the existing ConfigMap name for a release named opencost
+    template: templates/configmap-frontend.yaml
+    release:
+      name: opencost
+    asserts:
+      - equal:
+          path: metadata.name
+          value: opencost-ui-nginx-config
