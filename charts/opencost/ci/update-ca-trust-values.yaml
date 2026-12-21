@@ -1,0 +1,19 @@
+# chart-testing install with the update-ca-trust init container turned on. It
+# keeps the chart's default init image and securityContext, so the install
+# runs that image as the chart configures it, and the pod becomes ready only
+# after the init container exits successfully.
+opencost:
+  updateCaTrust:
+    enabled: true
+
+# The Secret that the init container mounts. It holds one self-signed CA
+# certificate, generated with genCA each time the chart is rendered, so the init
+# container has a certificate to add to the bundle.
+extraObjects:
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: '{{ .Values.opencost.updateCaTrust.caCertsSecret }}'
+    type: Opaque
+    data:
+      chart-testing-ca.crt: '{{ (genCA "opencost chart-testing CA" 30).Cert | b64enc }}'

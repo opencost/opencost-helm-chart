@@ -1,0 +1,142 @@
+suite: test update-ca-trust init container
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+  - templates/extra-objects.yaml
+release:
+  name: opencost
+  namespace: default
+tests:
+  - it: should not add the init container by default
+    template: templates/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers[?(@.name == "update-ca-trust")]
+
+  - it: should use the update-ca-trust image, not the exporter image
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        updateCaTrust:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: update-ca-trust
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: ^docker\.io/library/alpine:[^@]+@sha256:[0-9a-f]{64}$
+      - notEqual:
+          path: spec.template.spec.initContainers[0].image
+          value: ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
+      - equal:
+          path: spec.template.spec.initContainers[0].imagePullPolicy
+          value: IfNotPresent
+
+  - it: should allow overriding the update-ca-trust image
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        updateCaTrust:
+          enabled: true
+          image:
+            registry: registry.example.com
+            repository: mirror/alpine
+            tag: "3@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            pullPolicy: Always
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: registry.example.com/mirror/alpine:3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - equal:
+          path: spec.template.spec.initContainers[0].imagePullPolicy
+          value: Always
+
+  - it: should allow overriding the full update-ca-trust image name
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        updateCaTrust:
+          enabled: true
+          image:
+            fullImageName: registry.example.com/ca-init@sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: registry.example.com/ca-init@sha256:1111111111111111111111111111111111111111111111111111111111111111
+
+  - it: should build the bundle without update-ca-certificates
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        updateCaTrust:
+          enabled: true
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: update-ca-certificates
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: cat /etc/ssl/certs/ca-certificates.crt > "\$\{bundle\}"
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content:
+            name: ssl-path
+            mountPath: /etc/opencost/ca-trust
+            readOnly: false
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: ssl-path
+            mountPath: /etc/ssl/certs
+            readOnly: false
+
+  # The ci/*-values.yaml files are the value sets that chart-testing installs in CI.
+  - it: should keep the init container off in the default chart-testing install
+    template: templates/deployment.yaml
+    values:
+      - ../ci/default-values.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers[?(@.name == "update-ca-trust")]
+
+  - it: should run the init container from its default image in the update-ca-trust chart-testing install
+    template: templates/deployment.yaml
+    values:
+      - ../ci/update-ca-trust-values.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: update-ca-trust
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: ^docker\.io/library/alpine:[^@]+@sha256:[0-9a-f]{64}$
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: ca-certs-secret
+            secret:
+              defaultMode: 420
+              secretName: ca-certs-secret
+
+  - it: should create the CA Secret that the update-ca-trust chart-testing install mounts
+    template: templates/extra-objects.yaml
+    values:
+      - ../ci/update-ca-trust-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Secret
+      - equal:
+          path: metadata.name
+          value: ca-certs-secret
+      - matchRegex:
+          path: data["chart-testing-ca.crt"]
+          decodeBase64: true
+          pattern: ^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n?$
