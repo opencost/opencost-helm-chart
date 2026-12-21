@@ -3,7 +3,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: opencost-ui-nginx-config
+  name: {{ include "opencost.fullname" . }}-ui-nginx-config
   namespace: {{ include "opencost.namespace" . }}
 data:
   nginx.conf: |
