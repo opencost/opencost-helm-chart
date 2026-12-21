@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -136,6 +136,12 @@ $ helm install opencost opencost/opencost
 | opencost.exporter.startupProbe.path | string | `"/healthz"` | Probe path |
 | opencost.exporter.startupProbe.periodSeconds | int | `5` | Probe frequency in seconds |
 | opencost.exporter.startupProbe.timeoutSeconds | int | `1` | Number of seconds after which the probe times out |
+| opencost.exporter.tls.enabled | bool | `false` | Serve the API and the MCP server over HTTPS only, with the certificate in `secretName`. Also switches the exporter probes, the ServiceMonitor scheme and the UI proxy to HTTPS. Requires an exporter image that reads `TLS_CERT_FILE` and `TLS_KEY_FILE`. OpenCost 1.121.5 and earlier do not, and with them the HTTPS probes fail |
+| opencost.exporter.tls.secretName | string | `""` | Name of a `kubernetes.io/tls` Secret in the release namespace. It is mounted read-only at `/etc/opencost/tls`, and OpenCost reloads the certificate when the Secret changes |
+| opencost.exporter.tls.uiProxy.caKey | string | `"ca.crt"` | Key of the CA bundle in `caSecretName` |
+| opencost.exporter.tls.uiProxy.caSecretName | string | `""` | Secret in the release namespace with the CA bundle for `verify`. Defaults to `secretName`, where cert-manager fills `ca.crt` for issuers such as CA and self-signed. Only the `caKey` key is mounted, read-only, in the UI container |
+| opencost.exporter.tls.uiProxy.serverName | string | `""` | Name that nginx sends as SNI and, with `verify`, checks the API certificate against. Defaults to the host of the UI upstream: `<fullname>.<namespace>`, `<fullname>.<namespace>.svc.cluster.local` with `opencost.ui.useDefaultFqdn`, or the host of `opencost.ui.modelFqdn` |
+| opencost.exporter.tls.uiProxy.verify | bool | `false` | Verify the API certificate when the UI proxies to the API over HTTPS. nginx checks it against the CA bundle in `caSecretName` and `caKey`, for the name in `serverName`. When false, the connection is encrypted but the certificate is not checked. nginx reads the CA bundle when the UI container starts |
 | opencost.extraContainers | list | `[]` | extra sidecars to add to the pod.  Useful for things like oauth-proxy for the UI |
 | opencost.mcp | object | `{"enabled":true,"httpRoute":{"annotations":{},"enabled":false,"hostnames":[],"labels":{},"parentRefs":[{"name":"","namespace":"","sectionName":""}],"rules":[{"backendRefs":[{"name":"","port":8081}],"matches":[{"path":{"type":"PathPrefix","value":"/"}}]}]},"ingress":{"annotations":{},"enabled":false,"hosts":[{"host":"example.local","paths":[{"path":"/","pathType":"Prefix"}]}],"ingressClassName":"","tls":[]},"port":8081}` | MCP (Model Context Protocol) Server Configuration The MCP server provides AI agents with access to cost allocation and asset data |
 | opencost.mcp.enabled | bool | `true` | Enable MCP server for AI agent integration (default: true) Set to false to disable MCP server completely |
@@ -166,7 +172,7 @@ $ helm install opencost opencost/opencost
 | opencost.metrics.serviceMonitor.metricRelabelings | list | `[]` | MetricRelabelConfigs to apply to samples before ingestion |
 | opencost.metrics.serviceMonitor.namespace | string | `""` | Specify if the ServiceMonitor will be deployed into a different namespace (blank deploys into same namespace as chart) |
 | opencost.metrics.serviceMonitor.relabelings | list | `[]` | RelabelConfigs to apply to samples before scraping. Prometheus Operator automatically adds relabelings for a few standard Kubernetes fields |
-| opencost.metrics.serviceMonitor.scheme | string | `"http"` | HTTP scheme used for scraping. Defaults to `http` |
+| opencost.metrics.serviceMonitor.scheme | string | `"http"` | HTTP scheme used for scraping. Defaults to `http`. Always `https` when `opencost.exporter.tls.enabled` is true |
 | opencost.metrics.serviceMonitor.scrapeInterval | string | `"30s"` | Interval at which metrics should be scraped |
 | opencost.metrics.serviceMonitor.scrapeTimeout | string | `"10s"` | Timeout after which the scrape is ended |
 | opencost.metrics.serviceMonitor.tlsConfig | object | `{}` | TLS configuration for scraping metrics |

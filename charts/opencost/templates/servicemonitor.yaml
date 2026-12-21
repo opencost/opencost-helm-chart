@@ -14,7 +14,7 @@ metadata:
 spec:
   endpoints:
     - port: http
-      scheme: {{ .Values.opencost.metrics.serviceMonitor.scheme }}
+      scheme: {{ ternary "https" .Values.opencost.metrics.serviceMonitor.scheme .Values.opencost.exporter.tls.enabled }}
       path: /metrics
       interval: {{ .Values.opencost.metrics.serviceMonitor.scrapeInterval }}
       scrapeTimeout: {{ .Values.opencost.metrics.serviceMonitor.scrapeTimeout }}
