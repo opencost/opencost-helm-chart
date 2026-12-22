@@ -17,7 +17,20 @@
 
 [Helm](https://helm.sh/) must be installed to use the charts. Please refer to Helm's [documentation](https://helm.sh/docs/) to get started.
 
-Once Helm is set up properly, add the repo as follows:
+The charts are published as OCI artifacts to `ghcr.io/opencost/charts`.
+Verify the chart signature, then install the chart:
+
+```console
+cosign verify \
+  --certificate-identity "https://github.com/opencost/opencost-helm-chart/.github/workflows/publish.yml@refs/heads/main" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  ghcr.io/opencost/charts/opencost:<version>
+helm install opencost oci://ghcr.io/opencost/charts/opencost --version <version>
+```
+
+See [Verifying the chart](https://github.com/opencost/opencost-helm-chart/blob/main/charts/opencost/README.md#verifying-the-chart) for the build provenance and SBOM attestations.
+
+The charts are also published to a classic Helm repository:
 
 ```console
 helm repo add opencost https://opencost.github.io/opencost-helm-chart
