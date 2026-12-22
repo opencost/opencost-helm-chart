@@ -1,0 +1,95 @@
+suite: test custom pricing
+templates:
+  - templates/configmap-custom-pricing.yaml
+release:
+  name: opencost
+  namespace: default
+tests:
+  - it: should default to the backend's hourly prices
+    set:
+      opencost.customPricing.enabled: true
+    asserts:
+      - equal:
+          path: data.CPU
+          value: "0.031611"
+      - equal:
+          path: data.spotCPU
+          value: "0.006655"
+      - equal:
+          path: data.RAM
+          value: "0.004237"
+      - equal:
+          path: data.spotRAM
+          value: "0.000892"
+      - equal:
+          path: data.GPU
+          value: "0.95"
+      - equal:
+          path: data.storage
+          value: "0.00005479452"
+      - equal:
+          path: data.zoneNetworkEgress
+          value: "0.01"
+      - equal:
+          path: data.regionNetworkEgress
+          value: "0.01"
+      - equal:
+          path: data.internetNetworkEgress
+          value: "0.12"
+
+  - it: should pass a user's own prices through unchanged
+    set:
+      opencost.customPricing.enabled: true
+      opencost.customPricing.costModel.CPU: 1.25
+      opencost.customPricing.costModel.RAM: 0.5
+      opencost.customPricing.costModel.storage: "0.0001"
+    asserts:
+      - equal:
+          path: data.CPU
+          value: "1.25"
+      - equal:
+          path: data.RAM
+          value: "0.5"
+      - equal:
+          path: data.storage
+          value: "0.0001"
+
+  - it: should keep the other defaults when a user sets only CPU
+    set:
+      opencost.customPricing.enabled: true
+      opencost.customPricing.costModel.CPU: 1.25
+    asserts:
+      - equal:
+          path: data.CPU
+          value: "1.25"
+      - equal:
+          path: data.spotCPU
+          value: "0.006655"
+      - equal:
+          path: data.RAM
+          value: "0.004237"
+      - equal:
+          path: data.spotRAM
+          value: "0.000892"
+      - equal:
+          path: data.GPU
+          value: "0.95"
+      - equal:
+          path: data.storage
+          value: "0.00005479452"
+      - equal:
+          path: data.zoneNetworkEgress
+          value: "0.01"
+      - equal:
+          path: data.regionNetworkEgress
+          value: "0.01"
+      - equal:
+          path: data.internetNetworkEgress
+          value: "0.12"
+
+  - it: should not render a ConfigMap when custom pricing is off
+    set:
+      opencost.customPricing.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

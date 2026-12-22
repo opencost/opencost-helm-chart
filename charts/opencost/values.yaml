@@ -540,17 +540,19 @@ opencost:
     provider: custom
     # -- More information about these values here: https://www.opencost.io/docs/configuration/on-prem#custom-pricing-using-the-opencost-helm-chart
     costModel:
+      # CPU, RAM, GPU and storage prices are per hour: divide a monthly price by 730.
       description: Modified pricing configuration.
       discount: ""
-      CPU: 1.25
-      spotCPU: 0.006655
-      RAM: 0.50
-      spotRAM: 0.000892
-      GPU: 0.95
-      storage: 0.25
-      zoneNetworkEgress: 0.01
-      regionNetworkEgress: 0.01
-      internetNetworkEgress: 0.12
+      CPU: 0.031611 # per vCPU hour
+      spotCPU: 0.006655 # per vCPU hour
+      RAM: 0.004237 # per GiB hour
+      spotRAM: 0.000892 # per GiB hour
+      GPU: 0.95 # per GPU hour
+      # Quoted so the ConfigMap gets this decimal as written, not 5.479452e-05.
+      storage: "0.00005479452" # per GiB hour
+      zoneNetworkEgress: 0.01 # per GiB of traffic
+      regionNetworkEgress: 0.01 # per GiB of traffic
+      internetNetworkEgress: 0.12 # per GiB of traffic
 
   retention1d: 15
   retention1h: 49
