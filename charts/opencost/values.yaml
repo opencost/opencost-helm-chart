@@ -143,6 +143,8 @@ service:
 
 # Create cluster role policies
 rbac:
+  # -- Create the ClusterRole and ClusterRoleBinding, and a Role and RoleBinding that grant read access to ConfigMaps
+  # in the install namespace and, if `external.nodeLabels.namespace` is set, in that namespace.
   enabled: true
 
 # PodDisruptionBudget for high availability
@@ -391,6 +393,8 @@ opencost:
     # It is recommended that persistence is enabled alongside it to preserve the state
     # between pod restarts
     collectorDataSource:
+      # -- Use the collector data source. It reads each node's kubelet Summary API (`/stats/summary`) through the API server's node proxy,
+      # so the chart also grants `get` on `nodes/proxy` in the ClusterRole. That permission gives access to the kubelet API on every node.
       enabled: false
       # -- define the interval at which the collector scrapes for data points (10s, 15s, 1m)
       scrapeInterval: 30s
