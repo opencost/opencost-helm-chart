@@ -1,0 +1,35 @@
+suite: test UI upstream port
+templates:
+  - templates/configmap-frontend.yaml
+tests:
+  - it: should proxy to the default API port
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'server RELEASE-NAME-opencost\.NAMESPACE:9003;'
+  - it: should follow a custom API port
+    set:
+      opencost.exporter.apiPort: 9100
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'server RELEASE-NAME-opencost\.NAMESPACE:9100;'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: ':9003;'
+  - it: should follow a custom API port with the default FQDN
+    set:
+      opencost.exporter.apiPort: 9100
+      opencost.ui.useDefaultFqdn: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'server RELEASE-NAME-opencost\.NAMESPACE\.svc\.cluster\.local:9100;'
+  - it: should keep modelFqdn as given
+    set:
+      opencost.exporter.apiPort: 9100
+      opencost.ui.modelFqdn: other.example:9003
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'server other\.example:9003;'

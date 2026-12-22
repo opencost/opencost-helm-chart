@@ -43,11 +43,11 @@ data:
 
     upstream model {
     {{- if .Values.opencost.ui.useDefaultFqdn }}
-            server {{ $serviceName }}.{{ include "opencost.namespace" . }}.svc.cluster.local:9003;
+            server {{ $serviceName }}.{{ include "opencost.namespace" . }}.svc.cluster.local:{{ .Values.opencost.exporter.apiPort }};
     {{- else if .Values.opencost.ui.modelFqdn }}
             server {{ .Values.opencost.ui.modelFqdn }};
     {{- else }}
-            server {{ $serviceName }}.{{ include "opencost.namespace" . }}:9003;
+            server {{ $serviceName }}.{{ include "opencost.namespace" . }}:{{ .Values.opencost.exporter.apiPort }};
     {{- end }}
     }
 
