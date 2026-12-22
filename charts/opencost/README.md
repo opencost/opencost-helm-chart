@@ -2,7 +2,7 @@
 
 OpenCost and OpenCost UI
 
-![Version: 2.5.36](https://img.shields.io/badge/Version-2.5.36-informational?style=flat-square)
+![Version: 2.5.37](https://img.shields.io/badge/Version-2.5.37-informational?style=flat-square)
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.121.0](https://img.shields.io/badge/AppVersion-1.121.0-informational?style=flat-square)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/opencost)](https://artifacthub.io/packages/search?repo=opencost)
@@ -295,7 +295,7 @@ $ helm install opencost opencost/opencost
 | plugins.install.securityContext.runAsUser | int | `1000` |  |
 | plugins.install.securityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
 | podAnnotations | object | `{}` | Annotations to add to the OpenCost Pod |
-| podAutomountServiceAccountToken | bool | `true` | Enable automounting of service account token at the pod level |
+| podAutomountServiceAccountToken | bool | `false` | Enable automounting of service account token at the pod level, which mounts the token into every container in the pod. When false, the chart mounts the token into the exporter container only, from a projected `serviceaccount-token` volume. Sidecars in `opencost.extraContainers` that call the Kubernetes API can mount that volume at `/var/run/secrets/kubernetes.io/serviceaccount`. |
 | podLabels | object | `{}` | Labels to add to the OpenCost Pod |
 | podSecurityContext | object | `{}` | Holds pod-level security attributes and common container settings |
 | priorityClassName | string | `nil` | Pod priority |
@@ -309,7 +309,7 @@ $ helm install opencost opencost/opencost
 | service.nodePort | object | `{}` | NodePort if service type is NodePort |
 | service.type | string | `"ClusterIP"` | Kubernetes Service type |
 | serviceAccount.annotations | object | `{}` | Annotations to add to the service account |
-| serviceAccount.automountServiceAccountToken | bool | `true` | Whether pods running as this service account should have an API token automatically mounted |
+| serviceAccount.automountServiceAccountToken | bool | `false` | Whether pods running as this service account should have an API token automatically mounted. The OpenCost pod sets `podAutomountServiceAccountToken` itself, so this only affects other pods that use the service account. |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | `""` |  |
 | updateStrategy | object | `{"rollingUpdate":{"maxSurge":1,"maxUnavailable":1},"type":"RollingUpdate"}` | Strategy to be used for the Deployment |

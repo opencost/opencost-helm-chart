@@ -76,8 +76,9 @@ serviceAccount:
   # The name of the service account to use.
   # If not set and create is true, a name is generated using the fullname template
   name: ""
-  # -- Whether pods running as this service account should have an API token automatically mounted
-  automountServiceAccountToken: true
+  # -- Whether pods running as this service account should have an API token automatically mounted.
+  # The OpenCost pod sets `podAutomountServiceAccountToken` itself, so this only affects other pods that use the service account.
+  automountServiceAccountToken: false
 
 # NetworkPolicies for ingress
 networkPolicies:
@@ -113,8 +114,10 @@ secretAnnotations: {}
 podLabels: {}
 # --  Pod priority
 priorityClassName: ~
-# --  Enable automounting of service account token at the pod level
-podAutomountServiceAccountToken: true
+# --  Enable automounting of service account token at the pod level, which mounts the token into every container in the pod.
+# When false, the chart mounts the token into the exporter container only, from a projected `serviceaccount-token` volume.
+# Sidecars in `opencost.extraContainers` that call the Kubernetes API can mount that volume at `/var/run/secrets/kubernetes.io/serviceaccount`.
+podAutomountServiceAccountToken: false
 
 # -- Holds pod-level security attributes and common container settings
 podSecurityContext: {}
