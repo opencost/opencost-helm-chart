@@ -19,3 +19,8 @@ To verify that OpenCost is running, execute the following commands:
 
 For more information, visit the OpenCost documentation:
 https://www.opencost.io/docs/
+{{- if or .Values.opencost.exporter.aws.access_key_id .Values.opencost.exporter.aws.secret_access_key }}
+
+WARNING: opencost.exporter.aws.access_key_id and opencost.exporter.aws.secret_access_key are deprecated.
+Use workload identity (IRSA or EKS Pod Identity), or store the keys in a Secret and set opencost.exporter.aws.existingSecret.
+{{- end }}

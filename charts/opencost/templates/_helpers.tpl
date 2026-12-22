@@ -120,6 +120,16 @@ Cloud integration source contents check. Either the Secret must be specified or 
 {{- end -}}
 
 {{/*
+AWS credentials check. Either the existing Secret or the inline keys, not both.
+*/}}
+{{- define "opencost.aws.secretConfigCheck" -}}
+  {{- $aws := .Values.opencost.exporter.aws -}}
+  {{- if and $aws.existingSecret (or $aws.access_key_id $aws.secret_access_key) -}}
+    {{- fail "opencost.exporter.aws.existingSecret and opencost.exporter.aws.access_key_id/secret_access_key are mutually exclusive. Please specify only one." -}}
+  {{- end -}}
+{{- end -}}
+
+{{/*
 Compute the cloud integration secret name when enabled.
 */}}
 {{- define "opencost.cloudIntegration.secretName" -}}

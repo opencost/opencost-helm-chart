@@ -3,6 +3,7 @@
 {{ include "opencost.caCertsSecretConfig.check" . }}
 {{ include "opencost.cloudIntegration.secretConfigCheck" . }}
 {{ include "opencost.plugins.configCheck" . }}
+{{- include "opencost.aws.secretConfigCheck" . }}
 {{- $cloudIntegrationSecretName := include "opencost.cloudIntegration.secretName" . -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -224,6 +225,18 @@ spec:
                 configMapKeyRef:
                   name: {{ .Values.opencost.exporter.clusterIdConfigmap }}
                   key: CLUSTER_ID
+            {{- end }}
+            {{- if .Values.opencost.exporter.aws.existingSecret }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.opencost.exporter.aws.existingSecret }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.opencost.exporter.aws.existingSecret }}
+                  key: AWS_SECRET_ACCESS_KEY
             {{- end }}
             {{- if .Values.opencost.exporter.aws.access_key_id }}
             - name: AWS_ACCESS_KEY_ID
