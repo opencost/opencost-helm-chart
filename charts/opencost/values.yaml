@@ -116,8 +116,13 @@ priorityClassName: ~
 # --  Enable automounting of service account token at the pod level
 podAutomountServiceAccountToken: true
 
-# -- Holds pod-level security attributes and common container settings
-podSecurityContext: {}
+# -- Holds pod-level security attributes and common container settings.
+# Together with the container `securityContext` defaults, these meet the Pod Security Standards `restricted` profile.
+# See "Pod Security" in the README for how to relax them.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
   # fsGroup: 2000
 
 service:
@@ -371,14 +376,14 @@ opencost:
       timeoutSeconds: 1
       # -- Minimum consecutive successes for the probe to be considered successful after having failed
       successThreshold: 1
-    # -- The security options the container should be run with
-    securityContext: {}
-      # capabilities:
-      #   drop:
-      #   - ALL
-      # readOnlyRootFilesystem: true
-      # runAsNonRoot: true
-      # runAsUser: 1000
+    # -- The security options the container should be run with.
+    # With `readOnlyRootFilesystem`, the chart mounts emptyDir volumes at `/tmp` and `/var/configs`.
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
 
     # Path of CSV file
     csv_path: ""
@@ -734,14 +739,15 @@ opencost:
       periodSeconds: 10
       # -- Number of failures for probe to be considered failed
       failureThreshold: 3
-    # -- The security options the container should be run with
-    securityContext: {}
-      # capabilities:
-      #   drop:
-      #   - ALL
-      # readOnlyRootFilesystem: true
-      # runAsNonRoot: true
-      # runAsUser: 1000
+    # -- The security options the container should be run with.
+    # With `readOnlyRootFilesystem`, the chart mounts emptyDir volumes at `/tmp`, `/var/cache/nginx`, `/var/run` and `/var/www`,
+    # and an init container copies the UI files into `/var/www`, because the UI entrypoint rewrites them at start.
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
 
     # -- A list of environment variables to be added to the pod
     extraEnv: []
@@ -864,13 +870,15 @@ opencost:
       # requests:
       #   cpu: 20m
       #   memory: 32Mi
-    securityContext: {}
-      # capabilities:
-      #   drop:
-      #   - ALL
-      # readOnlyRootFilesystem: true
-      # runAsNonRoot: true
-      # runAsUser: 65534
+    # -- The security options the sigv4proxy container runs with.
+    # The image runs as root by default, so the chart sets a non-root user.
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
+      runAsUser: 65534
   # -- Toleration labels for pod assignment
   tolerations: []
   # -- Node labels for pod assignment
@@ -901,11 +909,12 @@ opencost:
   updateCaTrust:
     enabled: false
     ## Security context settings for the init container.
+    ## The init container only writes to emptyDir volumes, so it does not need root.
     securityContext:
-      runAsUser: 0
-      runAsGroup: 0
-      runAsNonRoot: false
       allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
       readOnlyRootFilesystem: true
       seccompProfile:
         type: RuntimeDefault

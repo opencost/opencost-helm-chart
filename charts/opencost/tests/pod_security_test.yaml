@@ -1,0 +1,225 @@
+suite: test restricted Pod Security defaults
+templates:
+  - templates/deployment.yaml
+  - templates/configmap-custom-pricing.yaml
+  - templates/configmap-frontend.yaml
+  - templates/configmap-metrics-config.yaml
+  - templates/secret-cloud-integration.yaml
+  - templates/secret.yaml
+  - templates/secret-admin-token.yaml
+release:
+  name: opencost
+  namespace: default
+tests:
+  - it: should set the restricted pod and container security contexts by default
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      - equal:
+          path: spec.template.spec.containers[1].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+
+  - it: should mount writable emptyDirs for the exporter
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: exporter-tmp
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: var-configs
+            mountPath: /var/configs
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tmp
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: var-configs
+            emptyDir: {}
+
+  - it: should mount writable emptyDirs for the UI and copy the UI files into /var/www
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: populate-var-www
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value: ["cp", "-r", "/var/www/.", "/mnt/var-www/"]
+      - equal:
+          path: spec.template.spec.initContainers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - contains:
+          path: spec.template.spec.initContainers[0].volumeMounts
+          content:
+            name: empty-var-www
+            mountPath: /mnt/var-www
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: empty-var-www
+            mountPath: /var/www
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: ui-tmp
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: ui-nginx-cache
+            mountPath: /var/cache/nginx
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: ui-run
+            mountPath: /var/run
+
+  - it: should not add writable emptyDirs when the root filesystems are writable
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        exporter:
+          securityContext:
+            readOnlyRootFilesystem: false
+        ui:
+          securityContext:
+            readOnlyRootFilesystem: false
+    asserts:
+      - isNullOrEmpty:
+          path: spec.template.spec.initContainers
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: exporter-tmp
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: var-configs
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: exporter-tmp
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: empty-var-www
+            emptyDir: {}
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: ui-tmp
+            emptyDir: {}
+
+  - it: should still fill /var/www on OpenShift when the UI root filesystem is writable
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        platforms:
+          openshift:
+            enabled: true
+        ui:
+          securityContext:
+            readOnlyRootFilesystem: false
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: populate-var-www
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: empty-var-www
+            mountPath: /var/www
+
+  - it: should not mount an emptyDir over a persistent volume at /var/configs
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        cloudIntegrationJSON: '{"aws":[]}'
+        exporter:
+          persistence:
+            enabled: true
+            mountPath: /var/configs
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: var-configs
+            mountPath: /var/configs
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            mountPath: /var/configs
+            name: opencost-export
+            readOnly: false
+
+  - it: should run the CA trust init container as non-root
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        updateCaTrust:
+          enabled: true
+          caCertsSecret: ca-certs
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: update-ca-trust
+      - notExists:
+          path: spec.template.spec.initContainers[0].securityContext.runAsUser
+      - notExists:
+          path: spec.template.spec.initContainers[0].securityContext.runAsNonRoot
+      - equal:
+          path: spec.template.spec.initContainers[0].securityContext.capabilities.drop
+          value:
+            - ALL
+
+  - it: should run the sigv4proxy container as a non-root user
+    template: templates/deployment.yaml
+    set:
+      opencost:
+        prometheus:
+          internal:
+            enabled: false
+          amp:
+            enabled: true
+            workspaceId: ws-example
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[2].name
+          value: sigv4proxy
+      - equal:
+          path: spec.template.spec.containers[2].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsUser: 65534
