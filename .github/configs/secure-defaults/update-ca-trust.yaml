@@ -1,0 +1,5 @@
+# Custom CA certificates, which add the update-ca-trust init container.
+opencost:
+  updateCaTrust:
+    enabled: true
+    caCertsSecret: ca-certs

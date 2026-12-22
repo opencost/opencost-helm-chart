@@ -1,0 +1,53 @@
+# Checks that the chart keeps its security defaults: the restricted Pod Security
+# Standard, no service account token in containers that do not call the Kubernetes
+# API, a NetworkPolicy for the pod, and no kube-linter findings.
+# See .github/scripts/check-secure-defaults.sh.
+name: Secure defaults
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secure-defaults:
+    runs-on: ubuntu-latest
+    env:
+      KUBE_LINTER_VERSION: v0.8.3
+      KUBE_LINTER_SHA256: 1a6d8419b11971372971fdbc22682b684ebfb7cf1c39591662d1b6ca736c41df
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: 'v3.15.2'
+
+      - name: Install kube-linter
+        run: |
+          curl -fsSL --retry 5 -o kube-linter-linux.tar.gz \
+            "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/kube-linter-linux.tar.gz"
+          echo "${KUBE_LINTER_SHA256}  kube-linter-linux.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/kube-linter"
+          tar -xzf kube-linter-linux.tar.gz -C "${RUNNER_TEMP}/kube-linter" kube-linter
+          rm kube-linter-linux.tar.gz
+          echo "${RUNNER_TEMP}/kube-linter" >> "${GITHUB_PATH}"
+
+      # kind v0.24.0 and later enforce NetworkPolicy.
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          kubectl_version: v1.37.1
+
+      - name: Check secure defaults
+        run: .github/scripts/check-secure-defaults.sh --install
