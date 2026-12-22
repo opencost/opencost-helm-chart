@@ -58,6 +58,19 @@ data:
         large_client_header_buffers 4 32k;
         add_header Cache-Control "must-revalidate";
 
+        # Security headers, sent on every response.
+        # An add_header in a location block replaces all server-level add_header
+        # directives, so no location below sets add_header. If one ever must, repeat
+        # these lines there.
+        # script-src allows a per-request nonce ($request_id). sub_filter adds it to
+        # the UI's inline <script> blocks, in the UI location below only, so that
+        # HTML returned through the API proxy is not rewritten. Keep in step with
+        # opencost-ui's default.nginx.conf.template.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'nonce-$request_id'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
         error_page 504 /custom_504.html;
         location = /custom_504.html {
             internal;
@@ -66,7 +79,12 @@ data:
         add_header Cache-Control "max-age=300";
         location {{ .Values.opencost.ui.uiPath }} {
             alias /var/www/;
-            try_files $uri /index.html;
+            # The fallback stays inside this location, so that sub_filter applies to it.
+            try_files $uri {{ .Values.opencost.ui.uiPath | trimSuffix "/" }}/index.html;
+            # index.html has inline <script> blocks (React Router SPA bootstrap and
+            # the theme script). Tag each one with the nonce that script-src allows.
+            sub_filter '<script' '<script nonce="$request_id"';
+            sub_filter_once off;
         }
 
         add_header ETag "1.96.0";
